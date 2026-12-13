@@ -410,10 +410,9 @@ function viewHoy(){
 
 function viewManana(){
  const k=dkey(),m=S.morning[k]||{};const v=VERSOS[(Math.floor(parseD(k)/864e5))%VERSOS.length];
- let h=headerHtml('Rutina matutina','Tu comienzo del día','<div>Respiración, estiramiento y devocional</div>')+'<div class="wrap">';
- h+=`<div class="card"><h2>1. Respiración en caja</h2><p class="muted">4 minutos: inhala 4, sostén 4, exhala 4, sostén 4.</p><div style="height:10px"></div><button class="btn ${m.resp?'ghost':''}" data-act="breath">${m.resp?'Hecho ✓ · repetir':'Empezar respiración'}</button></div>`;
- h+=`<div class="card"><h2>2. Estiramiento</h2><p class="muted">5 minutos guiados.</p><div style="height:10px"></div><button class="btn ${m.est?'ghost':''}" data-act="stretch">${m.est?'Hecho ✓ · repetir':'Empezar estiramiento'}</button></div>`;
- h+=`<div class="card"><h2>3. Devocional</h2><p class="muted">Con internet, abre el devocional de hoy en Bibliaon.</p><div style="height:10px"></div><a class="btn plum" style="text-align:center;text-decoration:none;line-height:28px" href="https://www.bibliaon.com/es/devocional_diario/" target="_blank" rel="noopener">Abrir devocional de hoy</a>
+ let h=headerHtml('Rutina matutina','Tu comienzo del día','<div>Devocional y masaje opcional</div>')+'<div class="wrap">';
+ h+=`<div class="card"><span class="tag">Opcional</span><h2 style="margin-top:8px">Masaje linfático con respiración</h2><p class="muted">Solo si te provoca hoy. Márcalo para llevar tu registro.</p><div style="height:10px"></div><button class="btn ${m.linf?'ghost':'line'}" data-act="linf">${m.linf?'Hecho hoy ✓ · tocar para desmarcar':'Lo hice hoy'}</button></div>`;
+ h+=`<div class="card"><h2>Devocional</h2><p class="muted">Con internet, abre el devocional de hoy en Bibliaon.</p><div style="height:10px"></div><a class="btn plum" style="text-align:center;text-decoration:none;line-height:28px" href="https://www.bibliaon.com/es/devocional_diario/" target="_blank" rel="noopener">Abrir devocional de hoy</a>
  <div class="card" style="margin:14px 0 0;background:var(--rose2);border:0"><small class="muted">Versículo para llevar en el día · Reina-Valera 1909</small><p style="font-size:18px;margin:8px 0;font-weight:600">“${esc(v[1])}”</p><p class="muted">${esc(v[0])}</p><p style="margin-top:8px">${esc(v[2])}</p></div></div>`;
  h+='</div>';$('#app').innerHTML=h;
 }
@@ -446,7 +445,7 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
- h+='<p class="muted" style="text-align:center">Entreno de Vivi · versión 1.4</p></div>';$('#app').innerHTML=h;
+ h+='<p class="muted" style="text-align:center">Entreno de Vivi · versión 1.5</p></div>';$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -541,6 +540,7 @@ document.addEventListener('click',async ev=>{
  if(a==='hyd'){S.hyd[k]=Math.max(0,(S.hyd[k]||0)+Number(t.dataset.d));save();return render()}
  if(a==='breath'){const st=[];for(let i=0;i<1;i++)st.push({k:'t',l:'Respiración en caja',s:240,blk:'Respiración'});return startSession(null,{title:'Respiración',steps:st,limMin:4,custom:'breath'})}
  if(a==='stretch'){return startSession(null,{title:'Estiramiento',steps:STRETCH.map(([l,s])=>({k:'t',l,s,blk:'Estiramiento'})),limMin:5,custom:'stretch'})}
+ if(a==='linf'){const m=S.morning[k]=S.morning[k]||{};m.linf=!m.linf;save();return render()}
  if(a==='cfit'){S.coverFit=t.dataset.v;save();return render()}
  if(a==='cdel'){await delPhoto('cover');return render()}
  if(a==='voice'){S.voice=t.dataset.v==='1';save();return render()}
