@@ -197,7 +197,10 @@ function weekNum(d=new Date()){const st=parseD(S.start);const days=Math.floor((p
 function dayIdx(d=new Date()){return d.getDay()}
 
 /* voz */
-function say(t){if(!S.voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-CO';const v=speechSynthesis.getVoices().find(x=>/^es/i.test(x.lang));if(v)u.voice=v;u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
+let VOZ=null;function pickVoice(){try{const vs=speechSynthesis.getVoices();const pref=['es-CO','es-MX','es-US','es-419','es-ES'];for(const l of pref){const v=vs.find(x=>x.lang.replace('_','-').toLowerCase()===l.toLowerCase());if(v){VOZ=v;return}}VOZ=vs.find(x=>/^es/i.test(x.lang))||null}catch(e){}}
+let vozLista=false;function unlockVoice(){if(vozLista||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);vozLista=true;pickVoice()}catch(e){}}
+['touchend','click'].forEach(ev=>document.addEventListener(ev,unlockVoice,{capture:true}));
+function say(t){if(!S.voice||!('speechSynthesis' in window))return;try{if(!VOZ)pickVoice();const go=()=>{const u=new SpeechSynthesisUtterance(t);if(VOZ){u.voice=VOZ;u.lang=VOZ.lang}else u.lang='es-MX';u.rate=1;u.volume=1;speechSynthesis.speak(u)};if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,120)}else go()}catch(e){}}
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18)}catch(e){}}
 let wake=null;async function keepAwake(on){try{if(on&&'wakeLock' in navigator){wake=await navigator.wakeLock.request('screen')}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 
@@ -320,7 +323,7 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
- h+='<p class="muted" style="text-align:center">Entreno de Vivi · versión 1.0</p></div>';$('#app').innerHTML=h;
+ h+='<p class="muted" style="text-align:center">Entreno de Vivi · versión 1.1</p></div>';$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -363,7 +366,7 @@ function showStep(){
  if(s.k==='t'){
   let left=s.s;const prevBlk=R.i>0?R.ses.steps[R.i-1].blk:null;
   if(prevBlk!==s.blk)say(`${s.blk}. ${s.l}`);else say(s.l);
-  const draw=()=>{run.innerHTML=progressHtml()+`<small style="opacity:.8">${esc(s.blk)}</small><h2>${esc(s.l)}</h2>${s.hard?'<p class="cue">Ritmo fuerte: caminadora con inclinación, elíptica rápida o subir la escalera sin saltos.</p>':''}${R.custom==='breath'?'<div class="breath" id="br"></div>':''}<div class="clock">${mmss(left)}</div>${R.note&&R.i<3?`<p class="cue">${esc(R.note)}</p>`:''}<div class="spacer"></div><div class="row"><button class="btn ghost" data-act="pause">${R.paused?'Seguir':'Pausa'}</button><button class="btn" data-act="skip">Siguiente</button></div>`;if(R.custom==='breath')breathAnim(s.s-left)};
+  const draw=()=>{run.innerHTML=progressHtml()+`<small style="opacity:.8">${esc(s.blk)}</small><h2>${esc(s.l)}</h2>${s.hard?'<p class="cue">Ritmo fuerte: caminadora con inclinación, elíptica rápida o subir la escalera sin saltos.</p>':''}${R.custom==='breath'?'<div class="breath" id="br"></div>':''}<div class="clock">${mmss(left)}</div>${(()=>{const nx=R.ses.steps[R.i+1];return nx?`<p class="cue" style="text-align:center">Sigue: ${esc(nx.k==='s'?EX[nx.ex].n:nx.l)}</p>`:''})()}${R.note&&R.i<3?`<p class="cue">${esc(R.note)}</p>`:''}<div class="spacer"></div><div class="row"><button class="btn ghost" data-act="pause">${R.paused?'Seguir':'Pausa'}</button><button class="btn" data-act="skip">Siguiente</button></div>`;if(R.custom==='breath')breathAnim(s.s-left)};
   draw();
   tick=setInterval(()=>{if(R.paused)return;left--;if(left===3)beep();if(left<=0){clearInterval(tick);beep();return nextAfter()}const c=run.querySelector('.clock');if(c)c.textContent=mmss(left);if(R.custom==='breath')breathAnim(s.s-left)},1000);
   return}
@@ -407,7 +410,7 @@ document.addEventListener('click',async ev=>{
  if(a==='breath'){const st=[];for(let i=0;i<1;i++)st.push({k:'t',l:'Respiración en caja',s:240,blk:'Respiración'});return startSession(null,{title:'Respiración',steps:st,limMin:4,custom:'breath'})}
  if(a==='stretch'){return startSession(null,{title:'Estiramiento',steps:STRETCH.map(([l,s])=>({k:'t',l,s,blk:'Estiramiento'})),limMin:5,custom:'stretch'})}
  if(a==='voice'){S.voice=t.dataset.v==='1';save();return render()}
- if(a==='testvoice'){const o=S.voice;S.voice=true;say(`Hola ${S.name}, así te voy a acompañar en cada sesión.`);S.voice=o;return}
+ if(a==='testvoice'){const o=S.voice;S.voice=true;pickVoice();say(`Hola ${S.name}, así te voy a acompañar en cada sesión.`);S.voice=o;alertBox(VOZ?'Voz: '+VOZ.name+'. Si no oyes nada, revisa el interruptor de silencio y el volumen.':'No encontré voz en español en este teléfono.');return}
  if(a==='setstart'){const v=$('#pstart').value;if(v){S.start=v;save();alertBox('Fecha guardada.')}return}
  if(a==='copybk'){try{await navigator.clipboard.writeText(JSON.stringify(S));alertBox('Respaldo copiado. Pégalo en una nota o en un chat contigo misma.')}catch(e){alertBox('No se pudo copiar automáticamente.')}return}
  if(a==='restore'){try{const o=JSON.parse($('#bk').value);if(!o||typeof o!=='object'||!o.sessions)throw 0;S=Object.assign({},def,o);save();alertBox('Respaldo restaurado.');render()}catch(e){alertBox('Ese texto no es un respaldo válido.')}return}
@@ -427,7 +430,7 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='fcover'&&t.files[0]){await putPhoto('cover',await shrink(t.files[0]));render()}if(t.id==='fprog'&&t.files[0]){await putPhoto('p'+Date.now(),await shrink(t.files[0]));render()}});
 function alertBox(msg){const d=document.createElement('div');d.textContent=msg;d.style.cssText='position:fixed;left:16px;right:16px;bottom:96px;background:#2b1a24;color:#fff;padding:14px 16px;border-radius:14px;z-index:20;font-weight:600;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R)keepAwake(true)});
-if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=pickVoice;
 
 render();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
