@@ -75,9 +75,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .banner{background:#fbeedb;color:#7a4b0c;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:15px}
 .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .photos img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px}
-.draw{width:100%;max-height:30vh;display:block;margin:4px auto 2px}
-.fr1{opacity:0}.fr0{animation:fr0 2.8s infinite step-end}.fr1{animation:fr1 2.8s infinite step-end}
-@keyframes fr0{0%{opacity:1}50%{opacity:0}}@keyframes fr1{0%{opacity:0}50%{opacity:1}}
+.artrow{display:flex;align-items:center;gap:4px}.draw{flex:1 1 68%;min-width:0;max-height:30vh;display:block}.mwrap{flex:0 0 30%}.musc{width:100%;display:block}.mleg{font-size:10px;opacity:.8;text-align:center;line-height:1.6}.mleg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 4px}
 .art{background:rgba(255,255,255,.07);border-radius:16px;padding:6px;margin:8px 0;text-align:center}
 .art img{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;display:block}
 .artbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
@@ -239,37 +237,60 @@ const TIMEDDRAW=[[/puente|hip thrust/i,'puente'],[/abducci|paso lateral/i,'abd_p
 const VIDEOQ={hip_thrust:'hip thrust con barra técnica',rdl:'peso muerto rumano con barra técnica',patada:'patada de glúteo en polea técnica',abd_sent:'abducción sentada con banda',abd_pie:'caminata lateral con banda',puente:'puente de glúteo técnica',puente_manc:'puente de glúteo con mancuerna',jalon:'jalón al pecho técnica',press_incl:'press inclinado con mancuernas técnica',remo_polea:'remo en polea baja técnica',elev_lat:'elevaciones laterales técnica',remo_manc:'remo con mancuerna a una mano técnica',press_hombro:'press de hombro sentado con mancuernas',curl:'curl de bíceps con barra Z técnica',triceps:'extensión de tríceps en polea alta',face_pull:'face pull en polea técnica',sentadilla_aire:'sentadilla sin peso técnica',goblet:'sentadilla goblet técnica',sentadilla:'sentadilla con barra técnica mujer',step_up:'subida al step con mancuernas',curl_fem:'curl femoral acostado técnica',talones:'elevación de talones en escalón',flex_incl:'flexiones inclinadas en banco',ht_una:'hip thrust a una pierna',iso_fitball:'sentadilla isométrica con fitball en la pared',ext_cuad:'extensión de cuádriceps en máquina técnica',gato:'gato vaca estiramiento',rotacion:'rotación torácica en cuadrupedia',plancha:'plancha abdominal técnica',dislocacion:'dislocaciones de hombro con palo',remo_banda:'remo con banda elástica de pie',respiracion:'respiración en caja',figura4:'estiramiento de glúteo figura 4 acostado',isquio:'estiramiento de isquiotibiales acostado',flexor:'estiramiento del flexor de cadera de rodillas',estocada:'estocada baja con apertura torácica',pecho_pared:'estiramiento de pecho en la pared',nino:'postura del niño',deadbug:'dead bug ejercicio técnica',elev_piernas:'elevación de piernas acostado técnica',perro:'perro boca abajo',noventa:'estiramiento 90 90 de cadera',skater:'skaters sin salto bajo impacto',caminar:'caminadora intervalos inclinación'};
 function drawKeyFor(step){if(step.k==='s')return EXDRAW[step.ex];const l=step.l||'';for(const [re,k] of TIMEDDRAW)if(re.test(l))return k;return null}
 function parsePose(str){const o={};str.split(' ').forEach(t=>{if(t==='f'){o.front=true;return}const m=t.match(/^([a-zA-Z]+)([\d.]+),([\d.]+)$/);if(m)o[m[1]]=[+m[2],+m[3]]});return o}
-function svgProps(props,o,col){return props.map(pr=>{const [n,a]=pr.split(' ');let v=a?a.split(',').map(Number):[];
- if(n==='db'||n.startsWith('db@')){let x,y;if(n.startsWith('db@')){[x,y]=o[n.slice(3)]||[0,0]}else{[x,y]=v}return `<g fill="${col.prop}"><rect x="${x-7}" y="${y-2}" width="14" height="4" rx="1"/><rect x="${x-9}" y="${y-5}" width="4" height="10" rx="1.5"/><rect x="${x+5}" y="${y-5}" width="4" height="10" rx="1.5"/></g>`}
- if(n==='plate'){}
+/* ===== MOTOR DE DIBUJO v2: figura con volumen, movimiento continuo y mapa muscular ===== */
+const MUSC={hip_thrust:['gluteos|isquios,cuadriceps'],rdl:['isquios,gluteos|lumbar,espalda'],rdl_manc:['isquios,gluteos|lumbar,espalda'],patada:['gluteos|isquios'],abd_sent:['gluteo_medio|gluteos'],abd_pie:['gluteo_medio|gluteos'],puente:['gluteos|isquios'],puente_manc:['gluteos|isquios'],jalon:['dorsales|biceps,espalda'],press_incl:['pecho|hombros,triceps'],remo_polea:['dorsales,espalda|biceps'],remo_manc:['dorsales,espalda|biceps'],remo_banda:['dorsales,espalda|biceps'],elev_lat:['hombros|'],press_hombro:['hombros|triceps'],curl:['biceps|'],triceps:['triceps|'],face_pull:['hombros,espalda|'],sentadilla_aire:['cuadriceps,gluteos|aductores,abdomen'],goblet:['cuadriceps,gluteos|aductores,abdomen'],sentadilla:['cuadriceps,gluteos|aductores,abdomen,lumbar'],step_up:['gluteos,cuadriceps|isquios'],curl_fem:['isquios|pantorrillas'],talones:['pantorrillas|'],flex_incl:['pecho|triceps,hombros,abdomen'],ht_una:['gluteos|isquios'],iso_fitball:['cuadriceps|gluteos'],ext_cuad:['cuadriceps|'],gato:['espalda,lumbar|'],rotacion:['espalda|hombros'],plancha:['abdomen|hombros'],deadbug:['abdomen|'],elev_piernas:['abdomen|cuadriceps'],dislocacion:['hombros|pecho'],figura4:['gluteos|gluteo_medio'],isquio:['isquios|pantorrillas'],flexor:['cuadriceps|'],estocada:['cuadriceps|espalda'],pecho_pared:['pecho|hombros'],nino:['espalda,lumbar|'],perro:['isquios,pantorrillas|hombros'],caminar:['cuadriceps,gluteos,pantorrillas|'],noventa:['gluteos,gluteo_medio|'],skater:['gluteo_medio,gluteos|cuadriceps']};
+const MZ={f:{pecho:[[29,33,6,4],[41,33,6,4]],hombros:[[20,30,4,4],[50,30,4,4]],biceps:[[17,43,3,6],[53,43,3,6]],abdomen:[[35,47,5,9]],cuadriceps:[[29,75,5,12],[41,75,5,12]],aductores:[[33,71,2,7],[37,71,2,7]]},
+ b:{espalda:[[35,31,10,4]],dorsales:[[29,43,5,9],[41,43,5,9]],hombros:[[20,30,4,4],[50,30,4,4]],triceps:[[17,43,3,6],[53,43,3,6]],lumbar:[[35,56,5,4]],gluteos:[[30,65,6,6],[40,65,6,6]],gluteo_medio:[[24,61,3,4],[46,61,3,4]],isquios:[[29,82,5,11],[41,82,5,11]],pantorrillas:[[29,106,4,8],[41,106,4,8]]}};
+function silhouette(dx){const c='rgba(255,255,255,.16)',L=(a,b,c2,d,w)=>`<line x1="${a+dx}" y1="${b}" x2="${c2+dx}" y2="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+ return `<circle cx="${35+dx}" cy="13" r="7" fill="${c}"/>`+L(35,20,35,25,5)+`<path d="M${22+dx},27 L${48+dx},27 L${44+dx},60 L${26+dx},60 Z" fill="${c}" stroke="${c}" stroke-width="5" stroke-linejoin="round"/>`+L(21,29,16,52,6)+L(49,29,54,52,6)+L(16,52,15,66,5)+L(54,52,55,66,5)+L(30,62,29,92,9)+L(40,62,41,92,9)+L(29,92,29,118,7)+L(41,92,41,118,7)}
+function muscleSvg(key){const m=MUSC[key];if(!m)return '';const [pr,se]=m[0].split('|').map(x=>x?x.split(','):[]);
+ const zone=(view,dx)=>Object.entries(MZ[view]).map(([k,els])=>{const c=pr.includes(k)?'#ff5f7e':se.includes(k)?'#f6b26b':null;return c?els.map(([x,y,rx,ry])=>`<ellipse cx="${x+dx}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"/>`).join(''):''}).join('');
+ return `<svg class="musc" viewBox="0 0 150 132" aria-label="Músculos que trabaja">${silhouette(0)}${zone('f',0)}${silhouette(78)}${zone('b',78)}<text x="35" y="130" font-size="8" fill="rgba(255,255,255,.6)" text-anchor="middle">frente</text><text x="113" y="130" font-size="8" fill="rgba(255,255,255,.6)" text-anchor="middle">espalda</text></svg><div class="mleg"><i style="background:#ff5f7e"></i>principal <i style="background:#f6b26b"></i>apoyo</div>`}
+const FALL={K:'k',A:'a',E:'e',W:'w'};
+function lerpPose(A,Bp,t){const o={front:A.front};const ks=new Set([...Object.keys(A),...Object.keys(Bp)]);ks.delete('front');
+ for(const k of ks){let a=A[k],b=Bp[k];const mid=P=>P.s&&P.p?[(P.s[0]+P.p[0])/2,(P.s[1]+P.p[1])/2]:null;
+  if(!a)a=A[FALL[k]]||(k==='m'?mid(A):null);if(!b)b=Bp[FALL[k]]||(k==='m'?mid(Bp):null);if(!a||!b)continue;o[k]=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}return o}
+function parseProps(list){return list.map(p=>{const [n,a]=p.split(' ');return {n,v:a?a.split(',').map(Number):[]}})}
+function lerpProps(A,Bp,t){if(!Bp)return A;if(A.length!==Bp.length)return t<.5?A:Bp;return A.map((p,i)=>{const q=Bp[i];if(q.n!==p.n||q.v.length!==p.v.length)return t<.5?p:q;return {n:p.n,v:p.v.map((x,j)=>x+(q.v[j]-x)*t)}})}
+const COL={skin:'#f6e7ea',skinF:'rgba(246,231,234,.45)',top:'#ec7a94',legs:'#c79ac0',legsF:'rgba(199,154,192,.42)',hair:'#2b1a24',prop:'#f6b8c6',equip:'rgba(255,255,255,.24)',plate:'#5b7bd5'};
+function propSvg(props,o){return props.map(({n,v})=>{
+ if(n==='db'||n.startsWith('db@')){const [x,y]=n.startsWith('db@')?(o[n.slice(3)]||[0,0]):v;return `<g fill="${COL.prop}"><rect x="${x-7}" y="${y-1.8}" width="14" height="3.6" rx="1"/><rect x="${x-10}" y="${y-5.5}" width="4.5" height="11" rx="1.6"/><rect x="${x+5.5}" y="${y-5.5}" width="4.5" height="11" rx="1.6"/></g>`}
  switch(n){
-  case 'bench':return `<rect x="${v[0]}" y="${v[1]}" width="${v[2]}" height="${v[3]}" rx="2" fill="${col.equip}"/><line x1="${v[0]+6}" y1="${v[1]+v[3]}" x2="${v[0]+6}" y2="128" stroke="${col.equip}" stroke-width="3"/><line x1="${v[0]+v[2]-6}" y1="${v[1]+v[3]}" x2="${v[0]+v[2]-6}" y2="128" stroke="${col.equip}" stroke-width="3"/>`;
-  case 'incline':return `<line x1="66" y1="118" x2="112" y2="68" stroke="${col.equip}" stroke-width="8" stroke-linecap="round"/><line x1="80" y1="108" x2="80" y2="128" stroke="${col.equip}" stroke-width="3"/>`;
-  case 'backrest':return `<line x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}" stroke="${col.equip}" stroke-width="6" stroke-linecap="round"/>`;
-  case 'step':return `<rect x="${v[0]}" y="${v[1]}" width="${v[2]}" height="${v[3]}" rx="3" fill="${col.equip}"/>`;
-  case 'cable':return `<line x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}" stroke="${col.prop}" stroke-width="1.5" stroke-dasharray="3 2"/>`;
-  case 'band':return `<line x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}" stroke="${col.prop}" stroke-width="3" stroke-linecap="round"/>`;
-  case 'line':return `<line x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}" stroke="${col.prop}" stroke-width="3" stroke-linecap="round"/>`;
-  case 'bar':return `<line x1="${v[0]-9}" y1="${v[1]}" x2="${v[0]+9}" y2="${v[1]}" stroke="${col.prop}" stroke-width="3.5" stroke-linecap="round"/>`;
-  case 'ball':return `<circle cx="${v[0]}" cy="${v[1]}" r="${v[2]}" fill="none" stroke="${col.prop}" stroke-width="2.5"/>`;
-  case 'pad':return `<rect x="${v[0]-5}" y="${v[1]-5}" width="10" height="10" rx="4" fill="${col.prop}"/>`;
-  case 'post':return `<line x1="${v[0]}" y1="2" x2="${v[0]}" y2="128" stroke="${col.equip}" stroke-width="5"/>`;
-  case 'wall':return `<rect x="${v[0]-6}" y="0" width="6" height="128" fill="${col.equip}"/>`;
-  case 'rack':return `<line x1="${v[0]}" y1="30" x2="${v[0]}" y2="128" stroke="${col.equip}" stroke-width="3"/><line x1="${v[0]}" y1="40" x2="${v[0]+10}" y2="40" stroke="${col.equip}" stroke-width="3"/>`;
-  case 'treadmill':return `<line x1="40" y1="126" x2="160" y2="120" stroke="${col.equip}" stroke-width="6" stroke-linecap="round"/><line x1="150" y1="120" x2="160" y2="70" stroke="${col.equip}" stroke-width="3"/><line x1="152" y1="72" x2="138" y2="70" stroke="${col.equip}" stroke-width="3"/>`;
- }
- return ''}).join('')}
-function plateSvg(props,col){return props.filter(p=>p.startsWith('plate ')).map(p=>{const v=p.split(' ')[1].split(',').map(Number);return `<circle cx="${v[0]}" cy="${v[1]}" r="${v[2]||11}" fill="none" stroke="${col.prop}" stroke-width="3"/><circle cx="${v[0]}" cy="${v[1]}" r="2" fill="${col.prop}"/>`}).join('')}
-function figSvg(o,col){const L=(a,b,w,c,op)=>a&&b?`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${op?`opacity="${op}"`:''}/>`:'';let g='';
- if(o.front){const ms=[(o.sl[0]+o.sr[0])/2,(o.sl[1]+o.sr[1])/2],mp=[(o.pl[0]+o.pr[0])/2,(o.pl[1]+o.pr[1])/2];
-  g+=L(o.pl,o.kl,6,col.body)+L(o.kl,o.al,5,col.body)+L(o.pr,o.kr,6,col.body)+L(o.kr,o.ar,5,col.body)+L(o.pl,o.pr,6,col.body)+L(ms,mp,8,col.body)+L(o.sl,o.sr,6,col.body)+L(o.sl,o.el,5,col.body)+L(o.el,o.wl,4,col.body)+L(o.sr,o.er,5,col.body)+L(o.er,o.wr,4,col.body);
- }else{g+=L(o.p,o.K,6,col.body,.45)+L(o.K,o.A,5,col.body,.45)+L(o.s,o.E,5,col.body,.45)+L(o.E,o.W,4,col.body,.45);
-  g+=o.m?`<path d="M${o.s[0]},${o.s[1]} Q${o.m[0]},${o.m[1]} ${o.p[0]},${o.p[1]}" stroke="${col.body}" stroke-width="8" fill="none" stroke-linecap="round"/>`:L(o.s,o.p,8,col.body);
-  g+=L(o.p,o.k,6,col.body)+L(o.k,o.a,5,col.body)+L(o.s,o.e,5,col.body)+L(o.e,o.w,4,col.body)}
- g+=`<circle cx="${o.h[0]}" cy="${o.h[1]}" r="7" fill="${col.body}"/>`;return g}
-function drawingSvg(key,dark=true){const d=DRAW[key];if(!d)return '';const col=dark?{body:'#ffffff',prop:'#f4a7b8',equip:'rgba(255,255,255,.28)',ground:'rgba(255,255,255,.3)'}:{body:'#4a1d3f',prop:'#d9667f',equip:'#d9c9cf',ground:'#d9c9cf'};
- const frames=d.map(([ps,props],i)=>{const o=parsePose(ps);return `<g class="${d.length>1?'fr fr'+i:''}">${svgProps(props.filter(p=>!p.startsWith('plate ')),o,col)}${figSvg(o,col)}${plateSvg(props,col)}</g>`}).join('');
- return `<svg class="draw" viewBox="0 0 200 134" role="img" aria-label="Dibujo del ejercicio"><line x1="4" y1="129" x2="196" y2="129" stroke="${col.ground}" stroke-width="2"/>${frames}</svg>`}
+  case 'plate':return `<circle cx="${v[0]}" cy="${v[1]}" r="${v[2]||11}" fill="${COL.plate}" opacity=".9"/><circle cx="${v[0]}" cy="${v[1]}" r="${(v[2]||11)-4}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/><circle cx="${v[0]}" cy="${v[1]}" r="2" fill="#fff"/>`;
+  case 'bench':return `<rect x="${v[0]}" y="${v[1]}" width="${v[2]}" height="${v[3]}" rx="3" fill="${COL.equip}"/><line x1="${v[0]+6}" y1="${v[1]+v[3]}" x2="${v[0]+6}" y2="128" stroke="${COL.equip}" stroke-width="3"/><line x1="${v[0]+v[2]-6}" y1="${v[1]+v[3]}" x2="${v[0]+v[2]-6}" y2="128" stroke="${COL.equip}" stroke-width="3"/>`;
+  case 'incline':return `<line x1="66" y1="118" x2="112" y2="68" stroke="${COL.equip}" stroke-width="9" stroke-linecap="round"/><line x1="80" y1="108" x2="80" y2="128" stroke="${COL.equip}" stroke-width="3"/>`;
+  case 'backrest':return `<line x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}" stroke="${COL.equip}" stroke-width="7" stroke-linecap="round"/>`;
+  case 'step':return `<rect x="${v[0]}" y="${v[1]}" width="${v[2]}" height="${v[3]}" rx="3" fill="${COL.equip}"/>`;
+  case 'cable':return `<line x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}" stroke="${COL.prop}" stroke-width="1.4" stroke-dasharray="3 2"/>`;
+  case 'band':case 'line':return `<line x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}" stroke="${COL.prop}" stroke-width="3" stroke-linecap="round"/>`;
+  case 'bar':return `<line x1="${v[0]-10}" y1="${v[1]}" x2="${v[0]+10}" y2="${v[1]}" stroke="${COL.prop}" stroke-width="3.5" stroke-linecap="round"/>`;
+  case 'ball':return `<circle cx="${v[0]}" cy="${v[1]}" r="${v[2]}" fill="rgba(91,123,213,.55)" stroke="${COL.prop}" stroke-width="1.5"/>`;
+  case 'pad':return `<rect x="${v[0]-5}" y="${v[1]-5}" width="10" height="10" rx="4" fill="${COL.prop}"/>`;
+  case 'post':return `<line x1="${v[0]}" y1="2" x2="${v[0]}" y2="128" stroke="${COL.equip}" stroke-width="5"/>`;
+  case 'wall':return `<rect x="${v[0]-6}" y="0" width="6" height="128" fill="${COL.equip}"/>`;
+  case 'rack':return `<line x1="${v[0]}" y1="30" x2="${v[0]}" y2="128" stroke="${COL.equip}" stroke-width="3"/><line x1="${v[0]}" y1="40" x2="${v[0]+10}" y2="40" stroke="${COL.equip}" stroke-width="3"/>`;
+  case 'treadmill':return `<line x1="40" y1="126" x2="160" y2="120" stroke="${COL.equip}" stroke-width="6" stroke-linecap="round"/><line x1="150" y1="120" x2="160" y2="70" stroke="${COL.equip}" stroke-width="3"/><line x1="152" y1="72" x2="138" y2="70" stroke="${COL.equip}" stroke-width="3"/>`;
+ }return ''}).join('')}
+function seg(a,b,w,c){return a&&b?`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`:''}
+function foot(k,a,c){if(!k||!a)return '';let dx=a[0]-k[0],dy=a[1]-k[1];const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;let fx=dy,fy=-dx;if(fx<0){fx=-fx;fy=-fy}return seg(a,[a[0]+fx*8,a[1]+fy*8],4.5,c)}
+function headSvg(h,s){const dx=s?h[0]-s[0]:0,dy=s?h[1]-s[1]:-1,L=Math.hypot(dx,dy)||1;const bx=h[0]-dy/L*0-dx/L*0,px=h[0]-(dy/L)*-6,py=h[1]+(dx/L)*-6;return `<circle cx="${(h[0]-dx/L*3+(-dy/L)*-5).toFixed(1)}" cy="${(h[1]-dy/L*3+(dx/L)*-5).toFixed(1)}" r="4.2" fill="${COL.hair}"/><circle cx="${h[0].toFixed(1)}" cy="${h[1].toFixed(1)}" r="7.2" fill="${COL.skin}"/><path d="M${(h[0]-7).toFixed(1)},${h[1].toFixed(1)} a7.2,7.2 0 0 1 14.4,0" transform="rotate(${(Math.atan2(dy,dx)*180/Math.PI+90).toFixed(0)} ${h[0].toFixed(1)} ${h[1].toFixed(1)})" fill="${COL.hair}"/>`}
+function figure2(o){let g='';
+ if(o.front){const ms=[(o.sl[0]+o.sr[0])/2,(o.sl[1]+o.sr[1])/2];
+  g+=seg(o.pl,o.kl,9,COL.legs)+seg(o.kl,o.al,7,COL.legs)+seg(o.pr,o.kr,9,COL.legs)+seg(o.kr,o.ar,7,COL.legs)+seg(o.al,[o.al[0]-4,o.al[1]],4.5,COL.skin)+seg(o.ar,[o.ar[0]+4,o.ar[1]],4.5,COL.skin);
+  g+=`<path d="M${o.sl[0]},${o.sl[1]} L${o.sr[0]},${o.sr[1]} L${o.pr[0]+1},${o.pr[1]} L${o.pl[0]-1},${o.pl[1]} Z" fill="${COL.top}" stroke="${COL.top}" stroke-width="6" stroke-linejoin="round"/>`;
+  g+=seg(o.sl,o.el,6,COL.skin)+seg(o.el,o.wl,5,COL.skin)+seg(o.sr,o.er,6,COL.skin)+seg(o.er,o.wr,5,COL.skin)+seg(ms,[ms[0],ms[1]-6],4,COL.skin);
+  g+=`<circle cx="${o.h[0]}" cy="${o.h[1]-3}" r="4" fill="${COL.hair}"/><circle cx="${o.h[0]}" cy="${o.h[1]}" r="7.2" fill="${COL.skin}"/><path d="M${o.h[0]-7.2},${o.h[1]} a7.2,7.2 0 0 1 14.4,0" fill="${COL.hair}"/>`;return g}
+ g+=seg(o.p,o.K,9,COL.legsF)+seg(o.K,o.A,7,COL.legsF)+foot(o.K,o.A,COL.legsF)+seg(o.s,o.E,6,COL.skinF)+seg(o.E,o.W,5,COL.skinF);
+ const neck=o.h&&o.s?[o.s[0]+(o.h[0]-o.s[0])*.45,o.s[1]+(o.h[1]-o.s[1])*.45]:null;g+=seg(o.s,neck,4.5,COL.skin);
+ g+=o.m?`<path d="M${o.s[0].toFixed(1)},${o.s[1].toFixed(1)} Q${o.m[0].toFixed(1)},${o.m[1].toFixed(1)} ${o.p[0].toFixed(1)},${o.p[1].toFixed(1)}" stroke="${COL.top}" stroke-width="13" fill="none" stroke-linecap="round"/>`:seg(o.s,o.p,13,COL.top);
+ g+=seg(o.p,o.k,9.5,COL.legs)+seg(o.k,o.a,7.5,COL.legs)+foot(o.k,o.a,COL.skin)+headSvg(o.h,o.s)+seg(o.s,o.e,6.5,COL.skin)+seg(o.e,o.w,5.5,COL.skin)+`<circle cx="${o.w[0].toFixed(1)}" cy="${o.w[1].toFixed(1)}" r="3" fill="${COL.skin}"/>`;return g}
+function frameSvg(key,t){const d=DRAW[key];const A=parsePose(d[0][0]),Bp=d[1]?parsePose(d[1][0]):A;const o=d[1]?lerpPose(A,Bp,t):A;
+ const pa=parseProps(d[0][1]),pb=d[1]?parseProps(d[1][1]):null;const pr=lerpProps(pa,pb,t);
+ const back=pr.filter(p=>p.n!=='plate'&&!p.n.startsWith('db')),front=pr.filter(p=>p.n==='plate'||p.n.startsWith('db'));
+ return `<line x1="4" y1="129" x2="196" y2="129" stroke="rgba(255,255,255,.25)" stroke-width="2"/>`+propSvg(back,o)+figure2(o)+propSvg(front,o)}
+function drawingSvg(key){if(!DRAW[key])return '';return `<div class="artrow"><svg class="draw" id="artsvg" data-key="${key}" viewBox="0 0 200 134" role="img" aria-label="Dibujo del ejercicio">${frameSvg(key,0)}</svg><div class="mwrap">${muscleSvg(key)}</div></div>`}
+let artRAF=null,artLast=0;const reduceMo=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animArt(){cancelAnimationFrame(artRAF);const loop=now=>{const el=document.getElementById('artsvg');if(!el)return;const key=el.dataset.key;if(DRAW[key].length>1&&!reduceMo&&now-artLast>33){artLast=now;const ph=(now%3200)/3200;let t=(1-Math.cos(ph*2*Math.PI))/2;t=Math.min(1,Math.max(0,(t-.08)/.84));el.innerHTML=frameSvg(key,t)}artRAF=requestAnimationFrame(loop)};artRAF=requestAnimationFrame(loop)}
 
 /* ================= ESTADO ================= */
 const KEY='vivi_v1';
@@ -418,7 +439,7 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
- h+='<p class="muted" style="text-align:center">Entreno de Vivi · versión 1.2</p></div>';$('#app').innerHTML=h;
+ h+='<p class="muted" style="text-align:center">Entreno de Vivi · versión 1.3</p></div>';$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -433,7 +454,7 @@ async function loadPhotos(){const el=$('#photos');if(!el)return;const ph=(await 
 async function delPhoto(id){try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction('f','readwrite');t.objectStore('f').delete(id);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
 function artHtml(key){if(!key||!DRAW[key])return '';const q=encodeURIComponent(VIDEOQ[key]||key);
  return `<div class="art" id="art" data-key="${key}">${drawingSvg(key)}<div class="artbtns"><a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">▶ Ver video · usa internet</a><label>📷 <span id="artlbl">Poner mi foto</span><input type="file" accept="image/*" class="hidden" id="fex" data-key="${key}"></label><button class="hidden" id="artdel" data-act="artdel" data-key="${key}">Usar dibujo</button></div></div>`}
-async function fillArt(){const el=document.getElementById('art');if(!el)return;const key=el.dataset.key;const ph=(await allPhotos()).find(p=>p.id==='ex_'+key);if(!ph||!document.getElementById('art'))return;const svg=el.querySelector('svg');if(svg){const im=document.createElement('img');im.src=URL.createObjectURL(ph.blob);im.alt='Foto del ejercicio';svg.replaceWith(im)}const l=document.getElementById('artlbl');if(l)l.textContent='Cambiar mi foto';const d=document.getElementById('artdel');if(d)d.classList.remove('hidden')}
+async function fillArt(){const el=document.getElementById('art');if(!el)return;animArt();const key=el.dataset.key;const ph=(await allPhotos()).find(p=>p.id==='ex_'+key);if(!ph||!document.getElementById('art'))return;const svg=el.querySelector('#artsvg');if(svg){const im=document.createElement('img');im.src=URL.createObjectURL(ph.blob);im.alt='Foto del ejercicio';svg.replaceWith(im)}const l=document.getElementById('artlbl');if(l)l.textContent='Cambiar mi foto';const d=document.getElementById('artdel');if(d)d.classList.remove('hidden')}
 /* ================= SESIÓN EN CURSO ================= */
 let R=null,tick=null;
 function startSession(version,custom){
