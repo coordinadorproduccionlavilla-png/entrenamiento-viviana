@@ -317,10 +317,13 @@ function weekNum(d=new Date()){const st=parseD(S.start);const days=Math.floor((p
 function dayIdx(d=new Date()){return d.getDay()}
 
 /* voz */
-let VOZ=null;function pickVoice(){try{const vs=speechSynthesis.getVoices();const pref=['es-CO','es-MX','es-US','es-419','es-ES'];for(const l of pref){const v=vs.find(x=>x.lang.replace('_','-').toLowerCase()===l.toLowerCase());if(v){VOZ=v;return}}VOZ=vs.find(x=>/^es/i.test(x.lang))||null}catch(e){}}
+let VOZ=null;function vocesES(){try{return speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang))}catch(e){return []}}
+function pickVoice(){const vs=vocesES();if(!vs.length)return;if(S.voiceName){const v=vs.find(x=>x.name===S.voiceName);if(v){VOZ=v;return}}
+ const buenas=vs.filter(v=>/mejorad|enhanced|premium|neural|natural/i.test(v.name));const pref=['es-CO','es-MX','es-US','es-419','es-ES'];const orden=l=>{const i=pref.indexOf(l.replace('_','-'));return i<0?9:i};
+ VOZ=(buenas.length?buenas:vs).slice().sort((a,b)=>orden(a.lang)-orden(b.lang))[0]}
 let vozLista=false;function unlockVoice(){if(vozLista||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);vozLista=true;pickVoice()}catch(e){}}
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,unlockVoice,{capture:true}));
-function say(t){if(!S.voice||!('speechSynthesis' in window))return;try{if(!VOZ)pickVoice();const go=()=>{const u=new SpeechSynthesisUtterance(t);if(VOZ){u.voice=VOZ;u.lang=VOZ.lang}else u.lang='es-MX';u.rate=1;u.volume=1;speechSynthesis.speak(u)};if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,120)}else go()}catch(e){}}
+function say(t){if(!S.voice||!('speechSynthesis' in window))return;try{if(!VOZ)pickVoice();const go=()=>{const u=new SpeechSynthesisUtterance(t);if(VOZ){u.voice=VOZ;u.lang=VOZ.lang}else u.lang='es-MX';u.rate=S.voiceRate||0.9;u.volume=1;speechSynthesis.speak(u)};if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,120)}else go()}catch(e){}}
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18)}catch(e){}}
 let wake=null;async function keepAwake(on){try{if(on&&'wakeLock' in navigator){wake=await navigator.wakeLock.request('screen')}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 
@@ -441,11 +444,14 @@ function viewAjustes(){
  <h3 style="margin-top:14px">Cómo se ve</h3><div class="chips"><button class="chip ${(S.coverFit||'cover')==='cover'?'on':''}" data-act="cfit" data-v="cover">Llenar el espacio</button><button class="chip ${S.coverFit==='contain'?'on':''}" data-act="cfit" data-v="contain">Foto completa</button></div>
  <div class="field ${S.coverFit==='contain'?'hidden':''}"><label>Mover la foto arriba o abajo</label><input type="range" min="0" max="100" value="${S.coverPos==null?30:S.coverPos}" id="cpos"></div>
  <button class="btn line" data-act="cdel">Quitar foto</button></div>`;
- h+=`<div class="card"><h2>Voz durante la sesión</h2><div class="chips"><button class="chip ${S.voice?'on':''}" data-act="voice" data-v="1">Activada</button><button class="chip ${!S.voice?'on':''}" data-act="voice" data-v="0">Silencio</button></div><button class="btn line" data-act="testvoice">Probar voz</button></div>`;
+ h+=`<div class="card"><h2>Voz durante la sesión</h2><div class="chips"><button class="chip ${S.voice?'on':''}" data-act="voice" data-v="1">Activada</button><button class="chip ${!S.voice?'on':''}" data-act="voice" data-v="0">Silencio</button></div>${(()=>{const vs=vocesES();pickVoice();return vs.length?`<div class="field"><label>Voz</label><select id="vsel" style="width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff">${vs.map(v=>`<option value="${esc(v.name)}" ${VOZ&&VOZ.name===v.name?'selected':''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('')}</select></div>`:'<p class="muted">Toca "Probar voz" para cargar las voces del teléfono.</p>'})()}
+ <div class="field"><label>Velocidad de la voz: <b id="vrl">${Math.round((S.voiceRate||0.9)*100)}%</b></label><input type="range" min="70" max="110" step="5" value="${Math.round((S.voiceRate||0.9)*100)}" id="vrate"></div>
+ <p class="muted">Para una voz más natural: en el iPhone ve a Configuración → Accesibilidad → Contenido leído → Voces → Español, descarga una voz "Mejorada" o "Premium" y elígela aquí.</p><div style="height:8px"></div>
+ <button class="btn line" data-act="testvoice">Probar voz</button></div>`;
  h+=`<div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
- h+='<div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 1.6</p></div>';$('#app').innerHTML=h;
+ h+='<div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 1.7</p></div>';$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -565,10 +571,10 @@ document.addEventListener('click',async ev=>{
 });
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='fcover'&&t.files[0]){await putPhoto('cover',await shrink(t.files[0]));render()}if(t.id==='fex'&&t.files[0]){await putPhoto('ex_'+t.dataset.key,await shrink(t.files[0]));fillArt();return}if(t.id==='fprog'&&t.files[0]){await putPhoto('p'+Date.now(),await shrink(t.files[0]));render()}});
 function alertBox(msg){const d=document.createElement('div');d.textContent=msg;d.style.cssText='position:fixed;left:16px;right:16px;bottom:96px;background:#2b1a24;color:#fff;padding:14px 16px;border-radius:14px;z-index:20;font-weight:600;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
-document.addEventListener('input',ev=>{if(ev.target.id==='cpos'){S.coverPos=+ev.target.value;const i=$('#cvimg');if(i)i.style.objectPosition=`50% ${S.coverPos}%`}});
-document.addEventListener('change',ev=>{if(ev.target.id==='cpos')save()});
+document.addEventListener('input',ev=>{if(ev.target.id==='vrate'){S.voiceRate=ev.target.value/100;const l=$('#vrl');if(l)l.textContent=ev.target.value+'%'}if(ev.target.id==='cpos'){S.coverPos=+ev.target.value;const i=$('#cvimg');if(i)i.style.objectPosition=`50% ${S.coverPos}%`}});
+document.addEventListener('change',ev=>{if(ev.target.id==='cpos'||ev.target.id==='vrate')save();if(ev.target.id==='vsel'){S.voiceName=ev.target.value;VOZ=null;pickVoice();save();say('Hola, así sueno.')}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R)keepAwake(true)});
-if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=pickVoice;
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{pickVoice();if(tab==='ajustes'&&!R&&!$('#vsel'))render()};
 
 render();
 let pendReload=false;
