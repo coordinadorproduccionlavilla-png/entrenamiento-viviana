@@ -392,7 +392,8 @@ function headerHtml(sub,title,extra=''){return `<header class="hdr" id="hdr"><sm
 function viewHoy(){
  const d=new Date(),dow=dayIdx(d),k=dkey(d),wk=weekNum(d),P=PLAN[dow];const c=S.checks[k];const done=S.sessions.find(s=>s.date===k);
  const hr=d.getHours();const saludo=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';
- let h=headerHtml(`${DIAS[dow]} · Semana ${wk} de 4${wk===4?' · descarga':''}`,`${saludo}, ${S.name}`, P?`<div>${esc(P.t)}</div>`:'<div>Hoy es día de descanso</div>');
+ const MM=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];const ini=parseD(S.start);
+ let h=headerHtml(k<S.start?`${DIAS[dow]} · El plan empieza el ${DIAS[ini.getDay()].toLowerCase()} ${ini.getDate()} de ${MM[ini.getMonth()]}`:`${DIAS[dow]} · Semana ${wk} de 4${wk===4?' · descarga':''}`,`${saludo}, ${S.name}`, P?`<div>${esc(P.t)}</div>`:'<div>Hoy es día de descanso</div>');
  h+='<div class="wrap">';
  if(hr>=14&&hr<17)h+='<div class="banner">Recuerda: el último café antes de las 2 p. m. protege tu sueño.</div>';
  // semana
@@ -426,28 +427,31 @@ function viewHoy(){
 
 let semOff=0;
 const TCOL={A:'#c98b92',E:'#c98b92',C:'#a8646e',B:'#8a7479',D:'#8a7479',F:'#e0a96d'};
+let semInit=false;
 function viewSemana(){
- const hoy=new Date(),hk=dkey(hoy);const mon=new Date(hoy);mon.setDate(hoy.getDate()-((hoy.getDay()+6)%7)+7*semOff);
+ const hoy=new Date(),hk=dkey(hoy);
+ if(!semInit){semInit=true;const m0=new Date(hoy);m0.setDate(hoy.getDate()-((hoy.getDay()+6)%7));const f0=new Date(m0);f0.setDate(m0.getDate()+6);if(dkey(f0)<S.start)semOff=Math.ceil((parseD(S.start)-parseD(dkey(m0)))/(7*864e5))}
+ const mon=new Date(hoy);mon.setDate(hoy.getDate()-((hoy.getDay()+6)%7)+7*semOff);
  const wk=weekNum(mon),fin=new Date(mon);fin.setDate(mon.getDate()+6);
  const M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
- const fase=wk===4?'Descarga':'Construcción';
- const nota=wk===4?'Semana de descarga: menos series y la misma técnica. El cuerpo se fortalece mientras recupera.':'Cargas moderadas, técnica primero. La app sube la carga cuando dos sesiones seguidas te quedan fáciles.';
- let h=headerHtml(semOff===0?'Esta semana':semOff===-1?'Semana pasada':semOff===1?'Próxima semana':semOff<0?`Hace ${-semOff} semanas`:`Dentro de ${semOff} semanas`,`Semana ${wk} de 4 · ${fase}`,`<div>${mon.getDate()} ${M[mon.getMonth()]} – ${fin.getDate()} ${M[fin.getMonth()]}</div>`)+'<div class="wrap">';
+ const finK=(()=>{const f=new Date(mon);f.setDate(mon.getDate()+6);return dkey(f)})();const previa=finK<S.start;const fase=previa?'Antes del plan':wk===4?'Descarga':'Construcción';
+ const nota=previa?'El plan empieza el lunes '+parseD(S.start).getDate()+'. Esta semana no cuenta.':wk===4?'Semana de descarga: menos series y la misma técnica. El cuerpo se fortalece mientras recupera.':'Cargas moderadas, técnica primero. La app sube la carga cuando dos sesiones seguidas te quedan fáciles.';
+ let h=headerHtml(semOff===0?'Esta semana':semOff===-1?'Semana pasada':semOff===1?'Próxima semana':semOff<0?`Hace ${-semOff} semanas`:`Dentro de ${semOff} semanas`,previa?fase:`Semana ${wk} de 4 · ${fase}`,`<div>${mon.getDate()} ${M[mon.getMonth()]} – ${fin.getDate()} ${M[fin.getMonth()]}</div>`)+'<div class="wrap">';
  h+=`<div class="wnav"><button data-act="wk" data-d="-1" aria-label="Semana anterior">‹</button><span class="muted">${semOff===0?'':'<a href="#" data-act="wk" data-d="0" style="color:var(--plum);font-weight:700">Volver a esta semana</a>'}</span><button data-act="wk" data-d="1" aria-label="Semana siguiente">›</button></div>`;
  h+=`<div class="card" style="padding:12px 14px"><p class="muted" style="margin:0">${esc(nota)}</p></div>`;
  let hechas=0,plan=0;
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dkey(d),dow=d.getDay(),P=PLAN[dow];
-  const ses=S.sessions.find(x=>x.date===k);const pasado=k<hk,esHoy=k===hk;if(P)plan++;if(ses&&P)hechas++;
+  const ses=S.sessions.find(x=>x.date===k);const pasado=k<hk,esHoy=k===hk,antes=k<S.start;if(P&&!antes)plan++;if(ses&&P)hechas++;
   let st='';
   if(ses){st=ses.version==='completa'?'<span class="stamp st-ok">CUMPLIDA</span>':`<span class="stamp st-mid">${ses.version==='reducida'?'REDUCIDA':'MOVILIDAD'}</span>`}
-  else if(P&&pasado){st=(S.aborted&&S.aborted[k])?'<span class="stamp st-bad">INCOMPLETA</span>':'<span class="stamp st-bad">NO REALIZADA</span>'}
-  else if(P&&esHoy){st='<span class="stamp st-hoy">HOY</span>'}
+  else if(P&&pasado&&!antes){st=(S.aborted&&S.aborted[k])?'<span class="stamp st-bad">INCOMPLETA</span>':'<span class="stamp st-bad">NO REALIZADA</span>'}
+  else if(P&&esHoy&&!antes){st='<span class="stamp st-hoy">HOY</span>'}
   const col=P?TCOL[P.key]:'#d9cfd1';
   let extra=[];if(ses)extra.push(ses.mins+' min');
-  if(P&&P.occ&&P.occ.weeks.includes(wk)&&!ses)extra.push('incluye ocasional: '+EX[P.occ.item.ex].n.toLowerCase());
+  if(P&&!antes&&P.occ&&P.occ.weeks.includes(wk)&&!ses)extra.push('incluye ocasional: '+EX[P.occ.item.ex].n.toLowerCase());
   if(S.morning[k]&&S.morning[k].linf)extra.push('masaje linfático ✓');const nm=S.meals&&S.meals[k]?Object.keys(S.meals[k]).length:0;if(nm)extra.push(nm+(nm===1?' comida registrada':' comidas registradas'));
   h+=`<div class="dayc ${esHoy?'today':''}"><b class="dl">${DIAS[dow].slice(0,3)} ${d.getDate()}</b><div class="sl"><i style="background:${col}"></i><span>${P?esc(P.t):'Descanso'}</span>${st}</div>${extra.length?`<div class="muted" style="font-size:13px;margin:4px 0 0 12px">${esc(extra.join(' · '))}</div>`:''}</div>`}
- h+=`<p class="muted" style="text-align:center">${hechas} de ${plan} sesiones cumplidas</p></div>`;$('#app').innerHTML=h}
+ h+=`<p class="muted" style="text-align:center">${plan?`${hechas} de ${plan} sesiones cumplidas`:'Sin sesiones del plan esta semana'}</p></div>`;$('#app').innerHTML=h}
 
 function viewManana(){
  const k=dkey(),m=S.morning[k]||{};const v=VERSOS[(Math.floor(parseD(k)/864e5))%VERSOS.length];
@@ -491,7 +495,7 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con voz y dibujos. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.2</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.3</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
