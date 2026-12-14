@@ -445,7 +445,7 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
- h+='<p class="muted" style="text-align:center">Entreno de Vivi · versión 1.5</p></div>';$('#app').innerHTML=h;
+ h+='<div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 1.6</p></div>';$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -486,7 +486,7 @@ function endSession(save_){clearInterval(tick);tick=null;keepAwake(false);speech
   S.sessions.push({date:dkey(),title:R.ses.title,version:R.version,mins});save()}
  if(save_&&R&&R.custom==='breath'){(S.morning[dkey()]=S.morning[dkey()]||{}).resp=true;save()}
  if(save_&&R&&R.custom==='stretch'){(S.morning[dkey()]=S.morning[dkey()]||{}).est=true;save()}
- R=null;$('#run').classList.add('hidden');document.body.style.overflow='';render()}
+ R=null;$('#run').classList.add('hidden');document.body.style.overflow='';if(pendReload){location.reload();return}render()}
 function progressHtml(){const p=Math.round(R.i/R.ses.steps.length*100);const el=Math.round((Date.now()-R.t0)/60000);return `<div class="top"><button data-act="quit" style="color:#fff;font-weight:700">✕ Salir</button><span>${el} min · paso ${R.i+1} de ${R.ses.steps.length}</span></div><div class="bar"><i style="width:${p}%"></i></div>`}
 function nextAfter(){R.i++;if(R.i>=R.ses.steps.length)return finish();showStep()}
 function finish(){clearInterval(tick);const mins=Math.round((Date.now()-R.t0)/60000);const custom=R.custom;
@@ -540,6 +540,7 @@ document.addEventListener('click',async ev=>{
  if(a==='hyd'){S.hyd[k]=Math.max(0,(S.hyd[k]||0)+Number(t.dataset.d));save();return render()}
  if(a==='breath'){const st=[];for(let i=0;i<1;i++)st.push({k:'t',l:'Respiración en caja',s:240,blk:'Respiración'});return startSession(null,{title:'Respiración',steps:st,limMin:4,custom:'breath'})}
  if(a==='stretch'){return startSession(null,{title:'Estiramiento',steps:STRETCH.map(([l,s])=>({k:'t',l,s,blk:'Estiramiento'})),limMin:5,custom:'stretch'})}
+ if(a==='upd'){return buscarActualizacion()}
  if(a==='linf'){const m=S.morning[k]=S.morning[k]||{};m.linf=!m.linf;save();return render()}
  if(a==='cfit'){S.coverFit=t.dataset.v;save();return render()}
  if(a==='cdel'){await delPhoto('cover');return render()}
@@ -570,7 +571,13 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=pickVoice;
 
 render();
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let pendReload=false;
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{}));
+ let recargado=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(recargado)return;recargado=true;if(R){pendReload=true}else location.reload()});
+}
+async function buscarActualizacion(){if(!navigator.onLine){alertBox('Necesitas internet para actualizar.');return}
+ try{const r=await fetch('./index.html',{cache:'no-store'});if(!r.ok)throw 0;const reg=await navigator.serviceWorker.getRegistration();if(reg)await reg.update();const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));alertBox('Actualizando…');setTimeout(()=>location.reload(),600)}catch(e){alertBox('No pude conectar. Intenta de nuevo con buena señal.')}}
 }
 </script>
 </body>
