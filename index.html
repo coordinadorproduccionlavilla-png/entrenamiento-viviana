@@ -90,6 +90,11 @@ input[type=range]{width:100%;accent-color:#d9667f}
 .stamp{display:inline-block;border:2px solid currentColor;border-radius:6px;padding:0 7px;font:800 11px/18px ui-monospace,Menlo,monospace;letter-spacing:.06em;transform:rotate(-4deg)}
 .st-ok{color:#2f8f6b}.st-mid{color:#c27a1a}.st-bad{color:#b8434f}.st-hoy{color:var(--plum)}
 .wnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.wnav button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:20px;color:var(--plum)}
+.meals{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.meal{position:relative;aspect-ratio:1;border-radius:12px;border:1.5px dashed var(--rose);background:var(--rose2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--plum);text-align:center;overflow:hidden;cursor:pointer;line-height:1.2;padding:2px}
+.meal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.meal.has{border-style:solid}
+.meal .mx{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.9);color:var(--plum);font-size:13px;font-weight:800;z-index:2;display:flex;align-items:center;justify-content:center}
+.mrow{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.mrow:last-child{border-bottom:0}.mrow b{width:52px;font-size:13px;flex:0 0 52px}.mrow img{width:52px;height:52px;object-fit:cover;border-radius:10px}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -414,7 +419,8 @@ function viewHoy(){
  const b=S.hyd[k]||0;
  h+=`<div class="card"><h2>Hidratación</h2><p class="muted">Litros de agua de hoy (tu botella es de 1 L). Toca + cada media botella.</p>
  <div class="stepper" style="margin-top:10px;color:var(--plum)"><button style="background:var(--rose2)" data-act="hyd" data-d="-0.5">−</button><span>${fmtKg(b)} L</span><button style="background:var(--rose2)" data-act="hyd" data-d="0.5">+</button></div></div>`;
- h+='</div>';$('#app').innerHTML=h;
+ h+=mealsHtml(k);
+ h+='</div>';$('#app').innerHTML=h;fillMeals(k);
 }
 
 
@@ -439,7 +445,7 @@ function viewSemana(){
   const col=P?TCOL[P.key]:'#d9cfd1';
   let extra=[];if(ses)extra.push(ses.mins+' min');
   if(P&&P.occ&&P.occ.weeks.includes(wk)&&!ses)extra.push('incluye ocasional: '+EX[P.occ.item.ex].n.toLowerCase());
-  if(S.morning[k]&&S.morning[k].linf)extra.push('masaje linfático ✓');
+  if(S.morning[k]&&S.morning[k].linf)extra.push('masaje linfático ✓');const nm=S.meals&&S.meals[k]?Object.keys(S.meals[k]).length:0;if(nm)extra.push(nm+(nm===1?' comida registrada':' comidas registradas'));
   h+=`<div class="dayc ${esHoy?'today':''}"><b class="dl">${DIAS[dow].slice(0,3)} ${d.getDate()}</b><div class="sl"><i style="background:${col}"></i><span>${P?esc(P.t):'Descanso'}</span>${st}</div>${extra.length?`<div class="muted" style="font-size:13px;margin:4px 0 0 12px">${esc(extra.join(' · '))}</div>`:''}</div>`}
  h+=`<p class="muted" style="text-align:center">${hechas} de ${plan} sesiones cumplidas</p></div>`;$('#app').innerHTML=h}
 
@@ -463,11 +469,12 @@ function viewProgreso(){
  h+=`<details style="margin-top:10px" ${ml?'':'open'}><summary class="muted">Registrar medidas</summary>${['peso','busto','cintura','cadera'].map(f=>`<div class="field"><label>${f[0].toUpperCase()+f.slice(1)} (${f==='peso'?'kg':'cm'})</label><input inputmode="decimal" id="m_${f}" placeholder="${ml?fmtKg(ml[f]):''}"></div>`).join('')}<button class="btn plum" data-act="addm">Guardar medidas</button></details></div>`;
  // fotos
  h+=`<div class="card"><h2>Fotos de progreso</h2><p class="muted">Se guardan solo en este teléfono.</p><div class="photos" id="photos" style="margin:10px 0"></div><label class="btn ghost" style="text-align:center">Agregar foto<input type="file" accept="image/*" id="fprog" class="hidden"></label></div>`;
+ h+=`<div class="card"><h2>Comidas de la semana</h2><p class="muted">Últimos 7 días. Solo en este teléfono.</p><div id="mweek" style="margin-top:8px"></div></div>`;
  // historial de cargas
  const ids=Object.keys(S.ex).filter(id=>S.ex[id].length);
  if(ids.length)h+='<div class="card"><h2>Cargas actuales</h2><div class="list">'+ids.map(id=>{const e=EX[id];const l=S.ex[id][S.ex[id].length-1];return `<div><span>${esc(e.n)}</span><span class="muted" style="text-align:right">${esc(loadLabel(e.load,l.load))}</span></div>`}).join('')+'</div></div>';
  if(last.length)h+='<div class="card"><h2>Historial</h2><div class="list">'+last.slice().reverse().map(s=>`<div><span>${esc(s.date)} · ${esc(s.title)}</span><span class="muted">${s.mins} min</span></div>`).join('')+'</div></div>';
- h+='</div>';$('#app').innerHTML=h;loadPhotos();
+ h+='</div>';$('#app').innerHTML=h;loadPhotos();fillMealWeek();
 }
 
 function viewAjustes(){
@@ -484,7 +491,7 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con voz y dibujos. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.0</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.1</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -497,13 +504,21 @@ async function applyPhoto(){const ph=await allPhotos();const cv=ph.find(p=>p.id=
  el.classList.add('photo');if(tab==='hoy'||tab==='ajustes')el.classList.add('tall');el.querySelectorAll('img.cv').forEach(i=>i.remove());
  const fit=S.coverFit||'cover',pos=S.coverPos==null?30:S.coverPos;
  el.insertAdjacentHTML('afterbegin',`<img class="cv cv-blur" src="${coverURL}" alt=""><img class="cv cv-img" id="cvimg" src="${coverURL}" alt="Foto de portada" style="object-fit:${fit};object-position:50% ${pos}%">`)}
-async function loadPhotos(){const el=$('#photos');if(!el)return;const ph=(await allPhotos()).filter(p=>p.id!=='cover').sort((a,b)=>a.id<b.id?1:-1);el.innerHTML=ph.length?'':'<p class="muted" style="grid-column:1/-1">Aún no hay fotos.</p>';ph.forEach(p=>{const i=document.createElement('img');i.src=URL.createObjectURL(p.blob);i.alt='Foto de progreso '+p.date;el.appendChild(i)})}
+async function loadPhotos(){const el=$('#photos');if(!el)return;const ph=(await allPhotos()).filter(p=>/^p\d+$/.test(p.id)).sort((a,b)=>a.id<b.id?1:-1);el.innerHTML=ph.length?'':'<p class="muted" style="grid-column:1/-1">Aún no hay fotos.</p>';ph.forEach(p=>{const i=document.createElement('img');i.src=URL.createObjectURL(p.blob);i.alt='Foto de progreso '+p.date;el.appendChild(i)})}
 
 
 async function delPhoto(id){try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction('f','readwrite');t.objectStore('f').delete(id);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
 function artHtml(key){if(!key||!DRAW[key])return '';const q=encodeURIComponent(VIDEOQ[key]||key);
  return `<div class="art" id="art" data-key="${key}">${drawingSvg(key)}<div class="artbtns"><a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">▶ Ver video · usa internet</a><label>📷 <span id="artlbl">Poner mi foto</span><input type="file" accept="image/*" class="hidden" id="fex" data-key="${key}"></label><button class="hidden" id="artdel" data-act="artdel" data-key="${key}">Usar dibujo</button></div></div>`}
 async function fillArt(){const el=document.getElementById('art');if(!el)return;animArt();const key=el.dataset.key;const ph=(await allPhotos()).find(p=>p.id==='ex_'+key);if(!ph||!document.getElementById('art'))return;const svg=el.querySelector('#artsvg');if(svg){const im=document.createElement('img');im.src=URL.createObjectURL(ph.blob);im.alt='Foto del ejercicio';svg.replaceWith(im)}const l=document.getElementById('artlbl');if(l)l.textContent='Cambiar mi foto';const d=document.getElementById('artdel');if(d)d.classList.remove('hidden')}
+
+const MEALS=[['des','Desayuno'],['med','Media mañana'],['alm','Almuerzo'],['cen','Cena'],['otr','Otra']];
+function mealsHtml(k){return `<div class="card"><h2>Comidas de hoy</h2><p class="muted">Opcional. Una foto por comida para ver tu semana de un vistazo. Sin calorías ni metas.</p><div class="meals">${MEALS.map(([id,n])=>`<label class="meal" id="m_${id}" data-slot="${id}"><span>📷<br>${n}</span><input type="file" accept="image/*" class="hidden fmeal" data-slot="${id}"></label>`).join('')}</div></div>`}
+async function fillMeals(k){const ph=await allPhotos();for(const [id] of MEALS){const p=ph.find(x=>x.id===`meal_${k}_${id}`);const el=document.getElementById('m_'+id);if(!el)continue;if(p){el.classList.add('has');el.insertAdjacentHTML('afterbegin',`<img src="${URL.createObjectURL(p.blob)}" alt="Foto de comida"><button class="mx" data-act="mealdel" data-slot="${id}" aria-label="Borrar foto">×</button>`)}}}
+async function fillMealWeek(){const el=document.getElementById('mweek');if(!el)return;const ph=await allPhotos();let h='';const d0=new Date();
+ for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()-i);const k=dkey(d);const ps=MEALS.map(([id])=>ph.find(x=>x.id===`meal_${k}_${id}`)).filter(Boolean);
+  h+=`<div class="mrow"><b>${DIAS[d.getDay()].slice(0,3)} ${d.getDate()}</b>${ps.length?ps.map(p=>`<img src="${URL.createObjectURL(p.blob)}" alt="Comida">`).join(''):'<span class="muted" style="font-size:13px">Sin fotos</span>'}</div>`}
+ el.innerHTML=h}
 /* ================= SESIÓN EN CURSO ================= */
 let R=null,tick=null;
 function startSession(version,custom){
@@ -581,6 +596,7 @@ document.addEventListener('click',async ev=>{
  if(a==='stretch'){return startSession(null,{title:'Estiramiento',steps:STRETCH.map(([l,s])=>({k:'t',l,s,blk:'Estiramiento'})),limMin:5,custom:'stretch'})}
  if(a==='preview'){const d=+t.dataset.v;const ses=buildSession(d,'completa',weekNum(),0);ses.title='Práctica · '+ses.title;ses.custom='preview';startSession(null,ses);say('Modo práctica. '+PLAN[d].t+'.');return}
  if(a==='wk'){ev.preventDefault();const d=+t.dataset.d;semOff=d===0?0:semOff+d;return render()}
+ if(a==='mealdel'){ev.preventDefault();if(!t.dataset.sure){t.dataset.sure='1';t.textContent='¿?';setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent='×'}},2500);return}const sl=t.dataset.slot;await delPhoto(`meal_${k}_${sl}`);if(S.meals&&S.meals[k]){delete S.meals[k][sl];save()}return render()}
  if(a==='upd'){return buscarActualizacion()}
  if(a==='linf'){const m=S.morning[k]=S.morning[k]||{};m.linf=!m.linf;save();return render()}
  if(a==='cfit'){S.coverFit=t.dataset.v;save();return render()}
@@ -604,7 +620,7 @@ document.addEventListener('click',async ev=>{
  if(a==='logok'){const s=R.ses.steps[R.i];(R.log[s.ex]=R.log[s.ex]||[]).push({load:R.cur.load,reps:R.cur.reps,rir:R.cur.rir,target:s.reps});return startRest()}
  if(a==='save'){if(R.rpe)S.lastRpe=R.rpe;return endSession(true)}
 });
-document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='fcover'&&t.files[0]){await putPhoto('cover',await shrink(t.files[0]));render()}if(t.id==='fex'&&t.files[0]){await putPhoto('ex_'+t.dataset.key,await shrink(t.files[0]));fillArt();return}if(t.id==='fprog'&&t.files[0]){await putPhoto('p'+Date.now(),await shrink(t.files[0]));render()}});
+document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='fcover'&&t.files[0]){await putPhoto('cover',await shrink(t.files[0]));render()}if(t.classList&&t.classList.contains('fmeal')&&t.files[0]){const k=dkey(),sl=t.dataset.slot;await putPhoto(`meal_${k}_${sl}`,await shrink(t.files[0]));S.meals=S.meals||{};(S.meals[k]=S.meals[k]||{})[sl]=true;save();return render()}if(t.id==='fex'&&t.files[0]){await putPhoto('ex_'+t.dataset.key,await shrink(t.files[0]));fillArt();return}if(t.id==='fprog'&&t.files[0]){await putPhoto('p'+Date.now(),await shrink(t.files[0]));render()}});
 function alertBox(msg){const d=document.createElement('div');d.textContent=msg;d.style.cssText='position:fixed;left:16px;right:16px;bottom:96px;background:#2b1a24;color:#fff;padding:14px 16px;border-radius:14px;z-index:20;font-weight:600;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 document.addEventListener('input',ev=>{if(ev.target.id==='vrate'){S.voiceRate=ev.target.value/100;const l=$('#vrl');if(l)l.textContent=ev.target.value+'%'}if(ev.target.id==='cpos'){S.coverPos=+ev.target.value;const i=$('#cvimg');if(i)i.style.objectPosition=`50% ${S.coverPos}%`}});
 document.addEventListener('change',ev=>{if(ev.target.id==='cpos'||ev.target.id==='vrate')save();if(ev.target.id==='vsel'){S.voiceName=ev.target.value;VOZ=null;pickVoice();save();say('Hola, así sueno.')}});
