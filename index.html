@@ -390,6 +390,7 @@ function render(){renderNav();({hoy:viewHoy,semana:viewSemana,manana:viewManana,
 function headerHtml(sub,title,extra=''){return `<header class="hdr" id="hdr"><small>${esc(sub)}</small><h1>${esc(title)}</h1>${extra}</header>`}
 
 function viewHoy(){
+ if(!S.planActivo)return viewPausa();
  const d=new Date(),dow=dayIdx(d),k=dkey(d),wk=weekNum(d),P=PLAN[dow];const c=S.checks[k];const done=S.sessions.find(s=>s.date===k);
  const hr=d.getHours();const saludo=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';
  const MM=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];const ini=parseD(S.start);
@@ -428,20 +429,27 @@ function viewHoy(){
 let semOff=0;
 const TCOL={A:'#c98b92',E:'#c98b92',C:'#a8646e',B:'#8a7479',D:'#8a7479',F:'#e0a96d'};
 let semInit=false;
+function viewPausa(){const d=new Date(),k=dkey(d),hr=d.getHours();const saludo=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches';const pl=proxLunes();
+ let h=headerHtml(`${DIAS[d.getDay()]} · Plan en pausa`,`${saludo}, ${S.name}`,'<div>Hoy entrenas con tu reto</div>')+'<div class="wrap">';
+ h+=`<div class="card"><span class="tag">En pausa</span><h2 style="margin-top:8px">Tu plan te espera</h2><p class="muted">Mientras terminas tu reto, aquí sigues con tu devocional, hidratación y comidas. Tu plan no cuenta días ni marca nada hasta que lo empieces.</p><div style="height:10px"></div><button class="btn" data-act="planstart">Empezar mi plan el ${fechaLarga(pl)}</button></div>`;
+ const b=S.hyd[k]||0;
+ h+=`<div class="card"><h2>Hidratación</h2><p class="muted">Litros de agua de hoy (tu botella es de 1 L). Toca + cada media botella.</p><div class="stepper" style="margin-top:10px;color:var(--plum)"><button style="background:var(--rose2)" data-act="hyd" data-d="-0.5">−</button><span>${fmtKg(b)} L</span><button style="background:var(--rose2)" data-act="hyd" data-d="0.5">+</button></div></div>`;
+ h+=mealsHtml(k)+'</div>';$('#app').innerHTML=h;fillMeals(k)}
+
 function viewSemana(){
  const hoy=new Date(),hk=dkey(hoy);
- if(!semInit){semInit=true;const m0=new Date(hoy);m0.setDate(hoy.getDate()-((hoy.getDay()+6)%7));const f0=new Date(m0);f0.setDate(m0.getDate()+6);if(dkey(f0)<S.start)semOff=Math.ceil((parseD(S.start)-parseD(dkey(m0)))/(7*864e5))}
+ if(!semInit&&S.planActivo){semInit=true;const m0=new Date(hoy);m0.setDate(hoy.getDate()-((hoy.getDay()+6)%7));const f0=new Date(m0);f0.setDate(m0.getDate()+6);if(dkey(f0)<S.start)semOff=Math.ceil((parseD(S.start)-parseD(dkey(m0)))/(7*864e5))}
  const mon=new Date(hoy);mon.setDate(hoy.getDate()-((hoy.getDay()+6)%7)+7*semOff);
  const wk=weekNum(mon),fin=new Date(mon);fin.setDate(mon.getDate()+6);
  const M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
- const finK=(()=>{const f=new Date(mon);f.setDate(mon.getDate()+6);return dkey(f)})();const previa=finK<S.start;const fase=previa?'Antes del plan':wk===4?'Descarga':'Construcción';
- const nota=previa?'El plan empieza el lunes '+parseD(S.start).getDate()+'. Esta semana no cuenta.':wk===4?'Semana de descarga: menos series y la misma técnica. El cuerpo se fortalece mientras recupera.':'Cargas moderadas, técnica primero. La app sube la carga cuando dos sesiones seguidas te quedan fáciles.';
+ const finK=(()=>{const f=new Date(mon);f.setDate(mon.getDate()+6);return dkey(f)})();const previa=!S.planActivo||finK<S.start;const fase=!S.planActivo?'Plan en pausa':previa?'Antes del plan':wk===4?'Descarga':'Construcción';
+ const nota=!S.planActivo?'Así se verá tu semana cuando empieces el plan. Mientras tanto no cuenta nada.':previa?'El plan empieza el lunes '+parseD(S.start).getDate()+'. Esta semana no cuenta.':wk===4?'Semana de descarga: menos series y la misma técnica. El cuerpo se fortalece mientras recupera.':'Cargas moderadas, técnica primero. La app sube la carga cuando dos sesiones seguidas te quedan fáciles.';
  let h=headerHtml(semOff===0?'Esta semana':semOff===-1?'Semana pasada':semOff===1?'Próxima semana':semOff<0?`Hace ${-semOff} semanas`:`Dentro de ${semOff} semanas`,previa?fase:`Semana ${wk} de 4 · ${fase}`,`<div>${mon.getDate()} ${M[mon.getMonth()]} – ${fin.getDate()} ${M[fin.getMonth()]}</div>`)+'<div class="wrap">';
  h+=`<div class="wnav"><button data-act="wk" data-d="-1" aria-label="Semana anterior">‹</button><span class="muted">${semOff===0?'':'<a href="#" data-act="wk" data-d="0" style="color:var(--plum);font-weight:700">Volver a esta semana</a>'}</span><button data-act="wk" data-d="1" aria-label="Semana siguiente">›</button></div>`;
  h+=`<div class="card" style="padding:12px 14px"><p class="muted" style="margin:0">${esc(nota)}</p></div>`;
  let hechas=0,plan=0;
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dkey(d),dow=d.getDay(),P=PLAN[dow];
-  const ses=S.sessions.find(x=>x.date===k);const pasado=k<hk,esHoy=k===hk,antes=k<S.start;if(P&&!antes)plan++;if(ses&&P)hechas++;
+  const ses=S.sessions.find(x=>x.date===k);const pasado=k<hk,esHoy=k===hk,antes=!S.planActivo||k<S.start;if(P&&!antes)plan++;if(ses&&P)hechas++;
   let st='';
   if(ses){st=ses.version==='completa'?'<span class="stamp st-ok">CUMPLIDA</span>':`<span class="stamp st-mid">${ses.version==='reducida'?'REDUCIDA':'MOVILIDAD'}</span>`}
   else if(P&&pasado&&!antes){st=(S.aborted&&S.aborted[k])?'<span class="stamp st-bad">INCOMPLETA</span>':'<span class="stamp st-bad">NO REALIZADA</span>'}
@@ -491,11 +499,12 @@ function viewAjustes(){
  <div class="field"><label>Velocidad de la voz: <b id="vrl">${Math.round((S.voiceRate||0.9)*100)}%</b></label><input type="range" min="70" max="110" step="5" value="${Math.round((S.voiceRate||0.9)*100)}" id="vrate"></div>
  <p class="muted">Para una voz más natural: en el iPhone ve a Configuración → Accesibilidad → Contenido leído → Voces → Español, descarga una voz "Mejorada" o "Premium" y elígela aquí.</p><div style="height:8px"></div>
  <button class="btn line" data-act="testvoice">Probar voz</button></div>`;
- h+=`<div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
+ h+=`<div class="card"><h2>Mi plan</h2>${S.planActivo?`<p class="muted">Activo desde el ${fechaLarga(parseD(S.start))}.</p><div style="height:10px"></div><button class="btn line" data-act="planpause">Poner el plan en pausa</button>`:`<p class="muted">En pausa. No cuenta días ni marca sesiones.</p><div style="height:10px"></div><button class="btn" data-act="planstart">Empezar el ${fechaLarga(proxLunes())}</button>`}</div>
+ <div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con voz y dibujos. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.3</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.4</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -534,6 +543,9 @@ function shareMeals(dias){const files=shareCache[dias]||[];const text=mealPrompt
  try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}
  if(navigator.canShare&&navigator.canShare({files})){navigator.share({files,text}).then(()=>alertBox('Si en Claude no aparece el mensaje, pégalo: ya está copiado.')).catch(()=>{})}
  else alertBox('Este teléfono no permite compartir fotos desde aquí. Copié el mensaje: pégalo en Claude y adjunta las fotos.')}
+
+function proxLunes(){const d=new Date();d.setHours(0,0,0,0);while(d.getDay()!==1)d.setDate(d.getDate()+1);return d}
+function fechaLarga(d){const MM=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];return `${DIAS[d.getDay()].toLowerCase()} ${d.getDate()} de ${MM[d.getMonth()]}`}
 /* ================= SESIÓN EN CURSO ================= */
 let R=null,tick=null;
 function startSession(version,custom){
@@ -613,6 +625,8 @@ document.addEventListener('click',async ev=>{
  if(a==='wk'){ev.preventDefault();const d=+t.dataset.d;semOff=d===0?0:semOff+d;return render()}
  if(a==='mealdel'){ev.preventDefault();if(!t.dataset.sure){t.dataset.sure='1';t.textContent='¿?';setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent='×'}},2500);return}const sl=t.dataset.slot;await delPhoto(`meal_${k}_${sl}`);if(S.meals&&S.meals[k]){delete S.meals[k][sl];save()}return render()}
  if(a==='share'){return shareMeals(+t.dataset.d)}
+ if(a==='planstart'){S.start=dkey(proxLunes());S.planActivo=true;semInit=false;semOff=0;save();alertBox('Tu plan empieza el '+fechaLarga(proxLunes())+'.');return render()}
+ if(a==='planpause'){S.planActivo=false;save();return render()}
  if(a==='upd'){return buscarActualizacion()}
  if(a==='linf'){const m=S.morning[k]=S.morning[k]||{};m.linf=!m.linf;save();return render()}
  if(a==='cfit'){S.coverFit=t.dataset.v;save();return render()}
