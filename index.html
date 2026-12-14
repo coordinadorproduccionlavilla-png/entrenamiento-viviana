@@ -85,6 +85,11 @@ input[type=range]{width:100%;accent-color:#d9667f}
 .art img{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;display:block}
 .artbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 .artbtns a,.artbtns label,.artbtns button{font-size:13px;font-weight:600;color:var(--plum);padding:8px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;cursor:pointer}
+.dayc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}.dayc.today{border:2px solid var(--rose)}
+.dayc b.dl{font-size:15px}.sl{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px}.sl i{width:4px;height:20px;border-radius:2px;flex:0 0 4px}
+.stamp{display:inline-block;border:2px solid currentColor;border-radius:6px;padding:0 7px;font:800 11px/18px ui-monospace,Menlo,monospace;letter-spacing:.06em;transform:rotate(-4deg)}
+.st-ok{color:#2f8f6b}.st-mid{color:#c27a1a}.st-bad{color:#b8434f}.st-hoy{color:var(--plum)}
+.wnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.wnav button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:20px;color:var(--plum)}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -373,9 +378,9 @@ function estSecs(steps){return steps.reduce((a,s)=>a+(s.k==='t'?s.s+5:50+s.rest)
 
 /* ================= VISTAS ================= */
 let tab='hoy';
-const ICONS={hoy:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',manana:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',progreso:'<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
-function renderNav(){const L={hoy:'Hoy',manana:'Mañana',progreso:'Progreso',ajustes:'Ajustes'};$('#nav').innerHTML=Object.keys(L).map(k=>`<button class="${tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${L[k]}</button>`).join('')}
-function render(){renderNav();({hoy:viewHoy,manana:viewManana,progreso:viewProgreso,ajustes:viewAjustes})[tab]();window.scrollTo(0,0);applyPhoto()}
+const ICONS={semana:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',hoy:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',manana:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',progreso:'<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
+function renderNav(){const L={hoy:'Hoy',semana:'Semana',manana:'Mañana',progreso:'Progreso',ajustes:'Ajustes'};$('#nav').innerHTML=Object.keys(L).map(k=>`<button class="${tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${L[k]}</button>`).join('')}
+function render(){renderNav();({hoy:viewHoy,semana:viewSemana,manana:viewManana,progreso:viewProgreso,ajustes:viewAjustes})[tab]();window.scrollTo(0,0);applyPhoto()}
 
 function headerHtml(sub,title,extra=''){return `<header class="hdr" id="hdr"><small>${esc(sub)}</small><h1>${esc(title)}</h1>${extra}</header>`}
 
@@ -411,6 +416,32 @@ function viewHoy(){
  <div class="stepper" style="margin-top:10px;color:var(--plum)"><button style="background:var(--rose2)" data-act="hyd" data-d="-0.5">−</button><span>${fmtKg(b)} L</span><button style="background:var(--rose2)" data-act="hyd" data-d="0.5">+</button></div></div>`;
  h+='</div>';$('#app').innerHTML=h;
 }
+
+
+let semOff=0;
+const TCOL={A:'#c98b92',E:'#c98b92',C:'#a8646e',B:'#8a7479',D:'#8a7479',F:'#e0a96d'};
+function viewSemana(){
+ const hoy=new Date(),hk=dkey(hoy);const mon=new Date(hoy);mon.setDate(hoy.getDate()-((hoy.getDay()+6)%7)+7*semOff);
+ const wk=weekNum(mon),fin=new Date(mon);fin.setDate(mon.getDate()+6);
+ const M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+ const fase=wk===4?'Descarga':'Construcción';
+ const nota=wk===4?'Semana de descarga: menos series y la misma técnica. El cuerpo se fortalece mientras recupera.':'Cargas moderadas, técnica primero. La app sube la carga cuando dos sesiones seguidas te quedan fáciles.';
+ let h=headerHtml(semOff===0?'Esta semana':semOff===-1?'Semana pasada':semOff===1?'Próxima semana':semOff<0?`Hace ${-semOff} semanas`:`Dentro de ${semOff} semanas`,`Semana ${wk} de 4 · ${fase}`,`<div>${mon.getDate()} ${M[mon.getMonth()]} – ${fin.getDate()} ${M[fin.getMonth()]}</div>`)+'<div class="wrap">';
+ h+=`<div class="wnav"><button data-act="wk" data-d="-1" aria-label="Semana anterior">‹</button><span class="muted">${semOff===0?'':'<a href="#" data-act="wk" data-d="0" style="color:var(--plum);font-weight:700">Volver a esta semana</a>'}</span><button data-act="wk" data-d="1" aria-label="Semana siguiente">›</button></div>`;
+ h+=`<div class="card" style="padding:12px 14px"><p class="muted" style="margin:0">${esc(nota)}</p></div>`;
+ let hechas=0,plan=0;
+ for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dkey(d),dow=d.getDay(),P=PLAN[dow];
+  const ses=S.sessions.find(x=>x.date===k);const pasado=k<hk,esHoy=k===hk;if(P)plan++;if(ses&&P)hechas++;
+  let st='';
+  if(ses){st=ses.version==='completa'?'<span class="stamp st-ok">CUMPLIDA</span>':`<span class="stamp st-mid">${ses.version==='reducida'?'REDUCIDA':'MOVILIDAD'}</span>`}
+  else if(P&&pasado){st=(S.aborted&&S.aborted[k])?'<span class="stamp st-bad">INCOMPLETA</span>':'<span class="stamp st-bad">NO REALIZADA</span>'}
+  else if(P&&esHoy){st='<span class="stamp st-hoy">HOY</span>'}
+  const col=P?TCOL[P.key]:'#d9cfd1';
+  let extra=[];if(ses)extra.push(ses.mins+' min');
+  if(P&&P.occ&&P.occ.weeks.includes(wk)&&!ses)extra.push('incluye ocasional: '+EX[P.occ.item.ex].n.toLowerCase());
+  if(S.morning[k]&&S.morning[k].linf)extra.push('masaje linfático ✓');
+  h+=`<div class="dayc ${esHoy?'today':''}"><b class="dl">${DIAS[dow].slice(0,3)} ${d.getDate()}</b><div class="sl"><i style="background:${col}"></i><span>${P?esc(P.t):'Descanso'}</span>${st}</div>${extra.length?`<div class="muted" style="font-size:13px;margin:4px 0 0 12px">${esc(extra.join(' · '))}</div>`:''}</div>`}
+ h+=`<p class="muted" style="text-align:center">${hechas} de ${plan} sesiones cumplidas</p></div>`;$('#app').innerHTML=h}
 
 function viewManana(){
  const k=dkey(),m=S.morning[k]||{};const v=VERSOS[(Math.floor(parseD(k)/864e5))%VERSOS.length];
@@ -453,7 +484,7 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con voz y dibujos. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 1.9</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.0</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -488,7 +519,7 @@ function startSession(version,custom){
  if(!custom)say(`Empezamos. ${ses.title}.`);
  showStep();
 }
-function endSession(save_){clearInterval(tick);tick=null;keepAwake(false);speechSynthesis&&speechSynthesis.cancel&&speechSynthesis.cancel();
+function endSession(save_){if(!save_&&R&&!R.custom&&R.i>3){S.aborted=S.aborted||{};S.aborted[dkey()]=true;save()}clearInterval(tick);tick=null;keepAwake(false);speechSynthesis&&speechSynthesis.cancel&&speechSynthesis.cancel();
  if(save_&&R&&!R.custom){const mins=Math.round((Date.now()-R.t0)/60000);
   Object.entries(R.log).forEach(([id,sets])=>{const e=EX[id];const goal=parseInt(String(sets[0].target))||0;const allDone=sets.every(s=>!goal||s.reps>=goal);const minRir=Math.min(...sets.map(s=>s.rir));(S.ex[id]=S.ex[id]||[]).push({date:dkey(),load:sets[sets.length-1].load,allDone,minRir})});
   S.sessions.push({date:dkey(),title:R.ses.title,version:R.version,mins});save()}
@@ -549,6 +580,7 @@ document.addEventListener('click',async ev=>{
  if(a==='breath'){const st=[];for(let i=0;i<1;i++)st.push({k:'t',l:'Respiración en caja',s:240,blk:'Respiración'});return startSession(null,{title:'Respiración',steps:st,limMin:4,custom:'breath'})}
  if(a==='stretch'){return startSession(null,{title:'Estiramiento',steps:STRETCH.map(([l,s])=>({k:'t',l,s,blk:'Estiramiento'})),limMin:5,custom:'stretch'})}
  if(a==='preview'){const d=+t.dataset.v;const ses=buildSession(d,'completa',weekNum(),0);ses.title='Práctica · '+ses.title;ses.custom='preview';startSession(null,ses);say('Modo práctica. '+PLAN[d].t+'.');return}
+ if(a==='wk'){ev.preventDefault();const d=+t.dataset.d;semOff=d===0?0:semOff+d;return render()}
  if(a==='upd'){return buscarActualizacion()}
  if(a==='linf'){const m=S.morning[k]=S.morning[k]||{};m.linf=!m.linf;save();return render()}
  if(a==='cfit'){S.coverFit=t.dataset.v;save();return render()}
