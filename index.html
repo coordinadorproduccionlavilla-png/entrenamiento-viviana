@@ -376,7 +376,7 @@ function versionFrom(c){if(!c)return null;if(c.knee>3)return 'superior';if(c.fee
 const VNAME={completa:'Completa',reducida:'Reducida',movilidad:'Movilidad 20 min',superior:'Cuidado de rodilla'};
 
 /* ================= CONSTRUCCIÓN DE SESIÓN ================= */
-function rodillaReciente(){for(let i=1;i<=7;i++){const d=new Date();d.setDate(d.getDate()-i);const c=S.checks[dkey(d)];if(c&&c.knee>3)return c.knee}return 0}
+function rodillaReciente(ref){for(let i=1;i<=7;i++){const d=new Date(ref||Date.now());d.setDate(d.getDate()-i);const c=S.checks[dkey(d)];if(c&&c.knee>3)return c.knee}return 0}
 function buildSession(dow,version,wk,knee){
  const P=PLAN[dow];const steps=[];
  if(version==='movilidad'||!P){MOVILIDAD.forEach(([l,s])=>steps.push({k:'t',l,s,blk:'Movilidad'}));return {title:'Movilidad',steps,limMin:20}}
@@ -401,6 +401,8 @@ function buildSession(dow,version,wk,knee){
  (P.warm===WARM_SUP?STRETCH_SUP:STRETCH_INF).forEach(([l,s])=>steps.push({k:'t',l,s,blk:'Estiramiento',stretch:true}));
  return {title:P.t,steps,limMin:P.lim+5}
 }
+/* rodilla que cuenta para un día: su chequeo o una molestia de los 7 días antes */
+function rodillaDe(d){const c=S.checks[dkey(d)];return (c&&c.knee)||(rodillaReciente(d)?1:0)}
 /* hora límite del día: minutos desde medianoche; 0 = sin afán */
 function horasLimite(d){const a=d.getHours()*60+d.getMinutes(),p=Math.ceil((a+20)/15)*15;return [0,1,2,3,4].map(i=>p+i*15).filter(m=>m<1440)}
 function horaMin(m){return horaTxt(pad(Math.floor(m/60))+':'+pad(m%60))}
@@ -483,10 +485,11 @@ function viewDia(k){const d=parseD(k),dow=d.getDay(),P=PLAN[dow],wk=weekNum(d);c
  let h=headerHtml(`${DIAS[dow]} ${d.getDate()} ${M[d.getMonth()]} · Semana ${wk} de 4${wk===4?' · descarga':''}`,P?P.t:'Descanso','')+'<div class="wrap">';
  h+=`<button class="chip" data-act="dayback" style="margin-bottom:10px">‹ Volver a la semana</button>`;
  if(!P){h+=`<div class="card"><h2>Día de descanso</h2><p class="muted">Si quieres moverte: movilidad suave de 20 minutos.</p></div></div>`;$('#app').innerHTML=h;return}
- const ses=buildSession(dow,'completa',wk,0);const mins=Math.round(estSecs(ses.steps)/60);
+ const rod=rodillaDe(d);const ses=buildSession(dow,'completa',wk,rod);const mins=Math.round(estSecs(ses.steps)/60);
  const exIds=[...new Set(ses.steps.filter(x=>x.k==='s').map(x=>x.ex))];
  const eq=[...new Set(exIds.map(id=>EX[id].eq))];
  h+=`<div class="card"><div class="row"><div><div class="big" style="font-size:36px">${mins}</div><div class="muted">minutos aprox.</div></div><div><div class="big" style="font-size:36px">${exIds.length||ses.steps.filter(x=>x.hard).length}</div><div class="muted">${exIds.length?'ejercicios':'intervalos'}</div></div></div>`;
+ if(rod&&P.main&&[...P.main,...P.sec.items].some(x=>EX[x.ex].rod))h+='<p style="margin-top:10px">Por la molestia de rodilla de estos días, cambié los ejercicios que la cargan.</p>';
  if(eq.length)h+=`<h3 style="margin-top:12px">Lo que necesitas</h3><p class="muted">${eq.map(esc).join(' · ')}</p>`;
  h+='</div><div class="card">';
  const grupos=[];ses.steps.forEach(x=>{let g=grupos[grupos.length-1];if(!g||g.blk!==x.blk){g={blk:x.blk,items:[]};grupos.push(g)}g.items.push(x)});
@@ -494,8 +497,8 @@ function viewDia(k){const d=parseD(k),dow=d.getDay(),P=PLAN[dow],wk=weekNum(d);c
   h+=`<div class="blk">${esc(g.blk)} · ${Math.max(1,Math.round(segs/60))} min</div>`;
   if(g.items[0].k==='t'){const vistos={};g.items.forEach(x=>{vistos[x.l]=(vistos[x.l]||0)+1});
    h+=Object.entries(vistos).map(([l,n])=>{const it=g.items.find(x=>x.l===l);return `<div class="exr"><span>${esc(l)}</span><small>${n>1?n+' × ':''}${mmss(it.s)}</small></div>`}).join('')}
-  else{const por={};g.items.forEach(x=>{(por[x.ex]=por[x.ex]||{n:0,reps:x.reps,rest:x.rest}).n++});
-   h+=Object.entries(por).map(([id,o])=>{const e=EX[id],sg=suggest(id);return `<div class="exr"><span>${esc(e.n)}<small>${o.n} series × ${esc(o.reps)}${e.occ?' · ocasional':''}</small></span><small style="text-align:right">${sg!=null?esc(loadLabel(e.load,sg)):'Peso corporal'}</small></div>`}).join('');
+  else{const por={};g.items.forEach(x=>{const q=x.ex+'|'+x.reps;(por[q]=por[q]||{id:x.ex,n:0,reps:x.reps,rest:x.rest}).n++});
+   h+=Object.values(por).map(o=>{const id=o.id,e=EX[id],sg=suggest(id);return `<div class="exr"><span>${esc(e.n)}<small>${o.n} series × ${esc(o.reps)}${e.occ?' · ocasional':''}</small></span><small style="text-align:right">${sg!=null?esc(loadLabel(e.load,sg)):'Peso corporal'}</small></div>`}).join('');
    if(g.blk==='Superserie')h+=`<p class="muted" style="font-size:13px">Se hacen seguidos, uno tras otro, y se descansa al final de cada ronda.</p>`}}
  h+=`</div><button class="btn ghost" data-act="preview" data-v="${dow}">Practicar esta sesión (no se guarda)</button><div style="height:8px"></div><p class="muted" style="font-size:13px;text-align:center">El día de la sesión, la app la ajusta según tu chequeo de la mañana.</p></div>`;
  $('#app').innerHTML=h}
@@ -570,7 +573,7 @@ function viewAjustes(){
  h+=`${respaldoHtml()}<div class="card"><h2>Respaldo manual</h2><p class="muted">Copia tus datos como texto. No incluye las fotos.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con dibujos y sonido. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.11</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.12</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -684,7 +687,7 @@ document.addEventListener('click',async ev=>{
  if(a==='hyd'){S.hyd[k]=Math.max(0,(S.hyd[k]||0)+Number(t.dataset.d));save();return render()}
  if(a==='breath'){const st=[];for(let i=0;i<1;i++)st.push({k:'t',l:'Respiración en caja',s:240,blk:'Respiración'});return startSession(null,{title:'Respiración',steps:st,limMin:4,custom:'breath'})}
  if(a==='stretch'){return startSession(null,{title:'Estiramiento',steps:STRETCH_INF.map(([l,s])=>({k:'t',l,s,blk:'Estiramiento'})),limMin:5,custom:'stretch'})}
- if(a==='preview'){const d=+t.dataset.v;const ses=buildSession(d,'completa',weekNum(),0);ses.title='Práctica · '+ses.title;ses.custom='preview';startSession(null,ses);say('Modo práctica. '+PLAN[d].t+'.');return}
+ if(a==='preview'){const d=+t.dataset.v;const f=dayView?parseD(dayView):new Date();if(!dayView)f.setDate(f.getDate()+(d-f.getDay()+7)%7);const ses=buildSession(d,'completa',weekNum(f),rodillaDe(f));ses.title='Práctica · '+ses.title;ses.custom='preview';startSession(null,ses);say('Modo práctica. '+PLAN[d].t+'.');return}
  if(a==='wk'){ev.preventDefault();const d=+t.dataset.d;semOff=d===0?0:semOff+d;return render()}
  if(a==='mealdel'){ev.preventDefault();if(!t.dataset.sure){t.dataset.sure='1';t.textContent='¿?';setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent='×'}},2500);return}const sl=t.dataset.slot;await delPhoto(`meal_${k}_${sl}`);if(S.meals&&S.meals[k]){delete S.meals[k][sl];save()}return render()}
  if(a==='share'){return shareMeals(+t.dataset.d)}
@@ -757,7 +760,7 @@ function textoError(e){return e==='clave'?'La clave ya no es válida. Pide el me
 async function respaldar(){
  if(!Y.url||Y.espera)return false;if(yOcupado){yVuelta=true;return false}if(!navigator.onLine){pintarRespaldo();return false}
  yOcupado=true;clearTimeout(yTimer);const rev=yRev;pintarRespaldo();let bien=false;
- try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.11',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
+ try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.12',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
   if(r.ok){bien=true;Y.ult=Date.now();Y.err=null;const d=new Date();d.setDate(d.getDate()-7);Y.desde=dkey(d);if(rev===yRev)Y.pend=false}else Y.err=textoError(r.error)}
  catch(e){Y.err=textoError('red')}
  yOcupado=false;guardarY();pintarRespaldo();if(yVuelta||(bien&&Y.pend)){yVuelta=false;programar(1500)}return bien}
