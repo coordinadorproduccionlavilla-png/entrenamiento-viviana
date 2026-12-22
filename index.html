@@ -401,6 +401,21 @@ function buildSession(dow,version,wk,knee){
  (P.warm===WARM_SUP?STRETCH_SUP:STRETCH_INF).forEach(([l,s])=>steps.push({k:'t',l,s,blk:'Estiramiento',stretch:true}));
  return {title:P.t,steps,limMin:P.lim+5}
 }
+/* hora límite del día: minutos desde medianoche; 0 = sin afán */
+function horasLimite(d){const a=d.getHours()*60+d.getMinutes(),p=Math.ceil((a+20)/15)*15;return [0,1,2,3,4].map(i=>p+i*15).filter(m=>m<1440)}
+function horaMin(m){return horaTxt(pad(Math.floor(m/60))+':'+pad(m%60))}
+function segsHasta(c,d){if(!c||!c.hasta)return null;const l=new Date(d);l.setHours(0,c.hasta,0,0);return l>d?(l-d)/1000:null}
+function ajustarTiempo(ses,rem){
+ if(rem==null||estSecs(ses.steps)<=rem)return false;const cabe=()=>estSecs(ses.steps)<=rem;
+ if(ses.cardio){for(;;){const h=ses.steps.map((s,i)=>s.hard?i:-1).filter(i=>i>=0);if(cabe()||h.length<=3)break;ses.steps.splice(h[h.length-1],2)}
+  const n=ses.steps.filter(s=>s.hard).length;let i=0;ses.steps.forEach(s=>{if(s.hard)s.l=`Intervalo ${++i} de ${n} · fuerte`});return true}
+ ses.steps=ses.steps.filter(s=>!s.trim);
+ const menos=(blk,min=2)=>{const m=Math.max(0,...ses.steps.filter(s=>s.blk===blk&&s.k==='s').map(s=>s.set));if(m<=min||cabe())return;ses.steps=ses.steps.filter(s=>!(s.blk===blk&&s.set===m));ses.steps.forEach(s=>{if(s.blk===blk&&s.k==='s')s.of=m-1})};
+ menos('Superserie');menos('Principal');
+ if(!cabe()){const ab=ses.steps.filter(s=>s.blk==='Abdomen'),v={};const rep=new Set(ab.filter(s=>v[s.l]?true:(v[s.l]=1,false)));ses.steps=ses.steps.filter(s=>!rep.has(s))}
+ menos('Superserie',1);
+ if(!cabe())ses.steps=ses.steps.filter(s=>s.blk!=='Superserie');
+ return true}
 function estSecs(steps){return steps.reduce((a,s)=>a+(s.k==='t'?s.s+5:120+s.rest),0)}
 
 /* ================= VISTAS ================= */
@@ -424,23 +439,24 @@ function viewHoy(){
  h+=`<div class="card">${wh}</div>`;
  if(!P){h+=`<div class="card"><h2>Descanso</h2><p class="muted">El domingo es para recuperar. Si quieres moverte, haz la movilidad suave de 20 minutos.</p><div style="height:10px"></div><button class="btn ghost" data-act="start" data-v="movilidad">Movilidad suave</button></div>`}
  else if(done){h+=`<div class="card"><span class="tag ok">Completada</span><h2 style="margin-top:8px">${esc(done.title)}</h2><p class="muted">${done.mins} min · versión ${esc(VNAME[done.version]||done.version)}</p><p style="margin-top:8px">¡Hecho! Lo de hoy ya está en tu cuenta.</p></div>`}
- else if(!c){h+=`<div class="card"><h2>Chequeo de 10 segundos</h2><p class="muted">Con esto ajusto tu sesión de hoy.</p>
+ else if(!c){h+=`<div class="card"><h2>Chequeo de 10 segundos</h2><p class="muted">Con esto ajusto tu sesión de hoy a cómo estás y al tiempo que tienes.</p>
   <h3 style="margin-top:12px">¿Cómo te sientes?</h3><div class="chips" data-g="feel">${[1,2,3,4,5].map(n=>`<button class="chip" data-v="${n}">${['😫','😕','🙂','😊','🔥'][n-1]} ${n}</button>`).join('')}</div>
   <h3>¿Cuántas horas dormiste?</h3><div class="chips" data-g="sleep">${[4,5,6,7,8].map(n=>`<button class="chip" data-v="${n}">${n===4?'4 o menos':n===8?'8 o más':n}</button>`).join('')}</div>
   <h3>Molestia de rodilla (0 = nada)</h3><div class="chips" data-g="knee">${[0,1,2,3,5,7].map(n=>`<button class="chip" data-v="${n}">${n===7?'7+':n}</button>`).join('')}</div>
+  <h3>¿Hasta qué hora puedes hoy?</h3><div class="chips" data-g="hasta">${horasLimite(d).map(m=>`<button class="chip" data-v="${m}">${horaMin(m)}</button>`).join('')}<button class="chip" data-v="0">Sin afán</button></div>
   <button class="btn plum" data-act="check" style="margin-top:10px">Ver mi sesión</button></div>`}
- else{const v=versionFrom(c);const upper=P.key==='B'||P.key==='D';const sv=v==='superior'?(upper?'completa':'movilidad'):v;const rr=c.knee===0?rodillaReciente():0;const ses=buildSession(dow,sv,wk,rr?1:c.knee);const mins=Math.round(estSecs(ses.steps)/60);
-  const lim=horaTxt(dow===6?(S.finSab||'07:00'):(S.finLV||'06:00'));
-  h+=`<div class="card"><span class="tag ${v==='completa'?'ok':v==='reducida'?'warn':'bad'}">Versión ${esc(VNAME[v])}</span><h2 style="margin-top:8px">${esc(ses.title)}</h2><p class="muted">Unos ${mins} min</p>`;
+ else{const v=versionFrom(c);const upper=P.key==='B'||P.key==='D';const sv=v==='superior'?(upper?'completa':'movilidad'):v;const rr=c.knee===0?rodillaReciente():0;const arma=x=>{const y=buildSession(dow,x,wk,rr?1:c.knee);if(x!=='movilidad')y.corta=ajustarTiempo(y,segsHasta(c,d));y.mins=Math.round(estSecs(y.steps)/60);return y};const ses=arma(sv),mins=ses.mins;
+  h+=`<div class="card"><span class="tag ${v==='completa'?'ok':v==='reducida'?'warn':'bad'}">Versión ${esc(VNAME[v])}</span><h2 style="margin-top:8px">${esc(ses.title)}</h2><p class="muted">Unos ${mins} min · terminas cerca de las ${horaTxt(hhmm(+d+mins*60000))}</p>`;
+  if(ses.corta)h+=`<p style="margin-top:8px">Tienes hasta las ${horaMin(c.hasta)}, así que la ajusté a tu tiempo.</p>`;
   if(v==='superior')h+=`<p style="margin-top:8px">Con la rodilla en ${c.knee}/10 hoy cuidamos la pierna: ${P.key==='B'||P.key==='D'?'tren superior normal.':'solo movilidad suave. Si la molestia sigue, consulta a fisioterapia.'}</p>`;
   if(v==='reducida')h+='<p style="margin-top:8px">Hoy menos series, misma calidad. Descansar bien también es progresar.</p>';
   if(rr&&dow!==2&&dow!==4)h+=`<p style="margin-top:8px">Hace poco marcaste la rodilla en ${rr}/10. Por precaución, hoy va con variantes de cadera.</p>`;
   if(c.knee>=1&&c.knee<=3)h+='<p style="margin-top:8px">Rodilla sensible: cambié los ejercicios de rodilla por variantes de cadera.</p>';
   const exs=[...new Set(ses.steps.filter(s=>s.k==='s').map(s=>s.ex))];
   if(exs.length)h+='<div class="list" style="margin-top:10px">'+exs.map(id=>{const e=EX[id];const sg=suggest(id);return `<div><span>${esc(e.n)}</span><span class="muted" style="text-align:right">${sg!=null?esc(loadLabel(e.load,sg)):''}</span></div>`}).join('')+'</div>';
-  const alt=sv==='reducida'?'completa':null;
-  h+=`<div style="height:12px"></div>${alt?`<p style="margin-bottom:8px"><b>¿Cuál haces hoy?</b> Por tu chequeo te sugiero la reducida, pero tú decides.</p><button class="btn" data-act="start" data-v="completa">Hacer la completa</button><div style="height:8px"></div><button class="btn line" data-act="start" data-v="reducida">Hacer la reducida</button>`:`<button class="btn" data-act="start" data-v="${sv}">Empezar · ${esc(VNAME[sv].toLowerCase())}</button>`}
-  <div class="chips" style="margin-top:12px">${['completa','reducida','movilidad'].filter(x=>x!==sv&&x!==alt).map(x=>`<button class="chip" data-act="start" data-v="${x}">Prefiero ${VNAME[x].toLowerCase()}</button>`).join('')}<button class="chip" data-act="recheck">Repetir chequeo</button></div></div>`}
+  const alt=sv==='reducida'&&arma('completa').mins>mins?'completa':null;
+  h+=`<div style="height:12px"></div>${alt?`<p style="margin-bottom:8px"><b>¿Cuál haces hoy?</b> Por tu chequeo te sugiero la reducida, pero tú decides.</p><button class="btn" data-act="start" data-v="completa">Hacer la completa · ${arma('completa').mins} min</button><div style="height:8px"></div><button class="btn line" data-act="start" data-v="reducida">Hacer la reducida · ${mins} min</button>`:`<button class="btn" data-act="start" data-v="${sv}">Empezar · ${esc(VNAME[sv].toLowerCase())}</button>`}
+  <div class="chips" style="margin-top:12px">${['completa','reducida','movilidad'].filter(x=>x!==sv&&x!==alt&&(x!=='completa'||arma(x).mins!==mins)).map(x=>`<button class="chip" data-act="start" data-v="${x}">Prefiero ${VNAME[x].toLowerCase()}</button>`).join('')}<button class="chip" data-act="recheck">Cambiar mis respuestas</button></div></div>`}
  {const m=new Date(d);m.setDate(d.getDate()+1);h+=`<button class="btn line" data-act="tomorrow" data-k="${dkey(m)}" style="margin-bottom:14px">Ver la sesión de mañana · ${DIAS[m.getDay()]}</button>`}
  h+=avisoRespaldo();
  // hidratación
@@ -549,13 +565,12 @@ function viewAjustes(){
  <div class="field"><label>Velocidad de la voz: <b id="vrl">${Math.round((S.voiceRate||0.9)*100)}%</b></label><input type="range" min="70" max="110" step="5" value="${Math.round((S.voiceRate||0.9)*100)}" id="vrate"></div>
  <p class="muted">Para una voz más natural: en el iPhone ve a Configuración → Accesibilidad → Contenido leído → Voces → Español, descarga una voz "Mejorada" o "Premium" y elígela aquí.</p><div style="height:8px"></div>
  <button class="btn line" data-act="testvoice">Probar voz</button></div>`;
- h+=`<div class="card"><h2>Hora de terminar</h2><p class="muted">Si la sesión no cabe antes de esta hora, la app te pregunta si quieres recortarla.</p><div class="row"><div class="field"><label>Lunes a viernes</label><input type="time" id="finlv" value="${S.finLV||'06:00'}"></div><div class="field"><label>Sábado</label><input type="time" id="finsab" value="${S.finSab||'07:00'}"></div></div></div>
- <div class="card"><h2>Mi plan</h2>${S.planActivo?`<p class="muted">Activo desde el ${fechaLarga(parseD(S.start))}.</p><div style="height:10px"></div><button class="btn line" data-act="planpause">Poner el plan en pausa</button>`:`<p class="muted">En pausa. No cuenta días ni marca sesiones.</p><div style="height:10px"></div><button class="btn" data-act="planstart">Empezar el ${fechaLarga(proxLunes())}</button>`}</div>
+ h+=`<div class="card"><h2>Mi plan</h2>${S.planActivo?`<p class="muted">Activo desde el ${fechaLarga(parseD(S.start))}.</p><div style="height:10px"></div><button class="btn line" data-act="planpause">Poner el plan en pausa</button>`:`<p class="muted">En pausa. No cuenta días ni marca sesiones.</p><div style="height:10px"></div><button class="btn" data-act="planstart">Empezar el ${fechaLarga(proxLunes())}</button>`}</div>
  <div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
  h+=`${respaldoHtml()}<div class="card"><h2>Respaldo manual</h2><p class="muted">Copia tus datos como texto. No incluye las fotos.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con dibujos y sonido. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.8</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.9</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -600,16 +615,10 @@ function proxLunes(){const d=new Date();d.setHours(0,0,0,0);while(d.getDay()!==1
 function fechaLarga(d){const MM=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];return `${DIAS[d.getDay()].toLowerCase()} ${d.getDate()} de ${MM[d.getMonth()]}`}
 /* ================= SESIÓN EN CURSO ================= */
 let R=null,tick=null;
-function startSession(version,custom,modo){
+function startSession(version,custom){
  const d=new Date(),dow=dayIdx(d),k=dkey(d);const c=S.checks[k]||{knee:0};
  let ses=custom||buildSession(dow,version,weekNum(d),c.knee||(rodillaReciente()?1:0));
- const limit=new Date(d);{const [hh,mm]=((dow===6?S.finSab:S.finLV)||(dow===6?'07:00':'06:00')).split(':').map(Number);limit.setHours(hh,mm,0,0)}
- // recorte por hora límite (solo si se entrena en la madrugada)
- let note='';const early=d<limit&&(limit-d)<3*3600e3;
- if(early&&!custom&&!modo&&estSecs(ses.steps)>(limit-d)/1000){prepararPitido();const run=$('#run');run.classList.remove('hidden');document.body.style.overflow='hidden';const fin=horaTxt(hhmm(+d+estSecs(ses.steps)*1000));
-  run.innerHTML=`<div class="spacer"></div><h2>¿Hasta qué hora tienes?</h2><p class="cue">La sesión ${esc(VNAME[version].toLowerCase())} termina cerca de las ${fin} y tu hora de terminar es ${horaTxt(hhmm(+limit))}</p><div class="spacer"></div><button class="btn" data-act="hacer" data-m="todo" data-v="${version}">Hacerla sin recortes</button><div style="height:10px"></div><button class="btn ghost" data-act="hacer" data-m="corta" data-v="${version}">Recortarla para acabar antes</button><div style="height:10px"></div><button class="btn line" data-act="nohacer">Volver</button>`;return}
- if(early&&!custom&&modo==='corta'){let rem=(limit-d)/1000;if(estSecs(ses.steps)>rem){ses.steps=ses.steps.filter(s=>!s.trim);note='Recorté el cierre para terminar a tiempo.'}
-  if(estSecs(ses.steps)>rem){const maxSet={};ses.steps.forEach(s=>{if(s.sec)maxSet[s.ex]=Math.max(maxSet[s.ex]||0,s.set)});ses.steps=ses.steps.filter(s=>!(s.sec&&s.set===maxSet[s.ex]&&s.set>2));note='Recorté el cierre y una serie de la superserie para terminar a tiempo.'}}
+ let note='';if(!custom&&version!=='movilidad'&&ajustarTiempo(ses,segsHasta(c,d)))note=`Ajusté la sesión para terminar cerca de las ${horaMin(c.hasta)}`;
  R={ses,i:0,version,t0:Date.now(),log:{},phase:'go',rest:0,note,custom:custom?(custom.custom||'custom'):false};
  prepararPitido();keepAwake(true);$('#run').classList.remove('hidden');document.body.style.overflow='hidden';
  if(!custom)say(`Empezamos. ${ses.title}.`);
@@ -669,11 +678,9 @@ document.addEventListener('click',async ev=>{
  const g=t.parentElement&&t.parentElement.dataset.g;
  if(g&&!t.dataset.act){[...t.parentElement.children].forEach(b=>b.classList.remove('on'));t.classList.add('on');pick[g]=Number(t.dataset.v);if(g==='rir'&&R)R.cur.rir=pick[g];if(g==='rpe'&&R)R.rpe=pick[g];return}
  const a=t.dataset.act,k=dkey();
- if(a==='check'){if(pick.feel==null||pick.sleep==null||pick.knee==null){alertBox('Toca una opción en cada pregunta.');return}S.checks[k]={feel:pick.feel,sleep:pick.sleep,knee:pick.knee};save();return render()}
+ if(a==='check'){if(pick.feel==null||pick.sleep==null||pick.knee==null||pick.hasta==null){alertBox('Toca una opción en cada pregunta.');return}S.checks[k]={feel:pick.feel,sleep:pick.sleep,knee:pick.knee,hasta:pick.hasta};['feel','sleep','knee','hasta'].forEach(x=>delete pick[x]);save();return render()}
  if(a==='recheck'){delete S.checks[k];save();return render()}
  if(a==='start')return startSession(t.dataset.v);
- if(a==='hacer')return startSession(t.dataset.v,null,t.dataset.m);
- if(a==='nohacer'){$('#run').classList.add('hidden');document.body.style.overflow='';return render()}
  if(a==='hyd'){S.hyd[k]=Math.max(0,(S.hyd[k]||0)+Number(t.dataset.d));save();return render()}
  if(a==='breath'){const st=[];for(let i=0;i<1;i++)st.push({k:'t',l:'Respiración en caja',s:240,blk:'Respiración'});return startSession(null,{title:'Respiración',steps:st,limMin:4,custom:'breath'})}
  if(a==='stretch'){return startSession(null,{title:'Estiramiento',steps:STRETCH_INF.map(([l,s])=>({k:'t',l,s,blk:'Estiramiento'})),limMin:5,custom:'stretch'})}
@@ -715,7 +722,7 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='fcover'&&t.files[0]){await putPhoto('cover',await shrink(t.files[0]));render()}if(t.classList&&t.classList.contains('fmeal')&&t.files[0]){const k=dkey(),sl=t.dataset.slot;await putPhoto(`meal_${k}_${sl}`,await shrink(t.files[0]));S.meals=S.meals||{};(S.meals[k]=S.meals[k]||{})[sl]=true;save();return render()}if(t.id==='fex'&&t.files[0]){await putPhoto('ex_'+t.dataset.key,await shrink(t.files[0]));fillArt();return}if(t.id==='fprog'&&t.files[0]){await putPhoto('p'+Date.now(),await shrink(t.files[0]));render()}});
 function alertBox(msg){const d=document.createElement('div');d.textContent=msg;d.style.cssText='position:fixed;left:16px;right:16px;bottom:96px;background:#2b1a24;color:#fff;padding:14px 16px;border-radius:14px;z-index:20;font-weight:600;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 document.addEventListener('input',ev=>{if(ev.target.id==='vrate'){S.voiceRate=ev.target.value/100;const l=$('#vrl');if(l)l.textContent=ev.target.value+'%'}if(ev.target.id==='cpos'){S.coverPos=+ev.target.value;const i=$('#cvimg');if(i)i.style.objectPosition=`50% ${S.coverPos}%`}});
-document.addEventListener('change',ev=>{if(ev.target.id==='finlv'&&ev.target.value){S.finLV=ev.target.value;save()}if(ev.target.id==='finsab'&&ev.target.value){S.finSab=ev.target.value;save()}if(ev.target.id==='cpos'||ev.target.id==='vrate')save();if(ev.target.id==='vsel'){S.voiceName=ev.target.value;VOZ=null;pickVoice();save();say('Hola, así sueno.')}});
+document.addEventListener('change',ev=>{if(ev.target.id==='cpos'||ev.target.id==='vrate')save();if(ev.target.id==='vsel'){S.voiceName=ev.target.value;VOZ=null;pickVoice();save();say('Hola, así sueno.')}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R)keepAwake(true)});
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{pickVoice();if(tab==='ajustes'&&!R&&!$('#vsel'))render()};
 
@@ -749,7 +756,7 @@ function textoError(e){return e==='clave'?'La clave ya no es válida. Pide el me
 async function respaldar(){
  if(!Y.url||Y.espera)return false;if(yOcupado){yVuelta=true;return false}if(!navigator.onLine){pintarRespaldo();return false}
  yOcupado=true;clearTimeout(yTimer);const rev=yRev;pintarRespaldo();let bien=false;
- try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.8',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
+ try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.9',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
   if(r.ok){bien=true;Y.ult=Date.now();Y.err=null;const d=new Date();d.setDate(d.getDate()-7);Y.desde=dkey(d);if(rev===yRev)Y.pend=false}else Y.err=textoError(r.error)}
  catch(e){Y.err=textoError('red')}
  yOcupado=false;guardarY();pintarRespaldo();if(yVuelta||(bien&&Y.pend)){yVuelta=false;programar(1500)}return bien}
