@@ -376,6 +376,7 @@ function versionFrom(c){if(!c)return null;if(c.knee>3)return 'superior';if(c.fee
 const VNAME={completa:'Completa',reducida:'Reducida',movilidad:'Movilidad 20 min',superior:'Cuidado de rodilla'};
 
 /* ================= CONSTRUCCIÓN DE SESIÓN ================= */
+function rodillaReciente(){for(let i=1;i<=3;i++){const d=new Date();d.setDate(d.getDate()-i);const c=S.checks[dkey(d)];if(c&&c.knee>3)return c.knee}return 0}
 function buildSession(dow,version,wk,knee){
  const P=PLAN[dow];const steps=[];
  if(version==='movilidad'||!P){MOVILIDAD.forEach(([l,s])=>steps.push({k:'t',l,s,blk:'Movilidad'}));return {title:'Movilidad',steps,limMin:20}}
@@ -428,11 +429,12 @@ function viewHoy(){
   <h3>¿Cuántas horas dormiste?</h3><div class="chips" data-g="sleep">${[4,5,6,7,8].map(n=>`<button class="chip" data-v="${n}">${n===4?'4 o menos':n===8?'8 o más':n}</button>`).join('')}</div>
   <h3>Molestia de rodilla (0 = nada)</h3><div class="chips" data-g="knee">${[0,1,2,3,5,7].map(n=>`<button class="chip" data-v="${n}">${n===7?'7+':n}</button>`).join('')}</div>
   <button class="btn plum" data-act="check" style="margin-top:10px">Ver mi sesión</button></div>`}
- else{const v=versionFrom(c);const upper=P.key==='B'||P.key==='D';const sv=v==='superior'?(upper?'completa':'movilidad'):v;const ses=buildSession(dow,sv,wk,c.knee);const mins=Math.round(estSecs(ses.steps)/60);
+ else{const v=versionFrom(c);const upper=P.key==='B'||P.key==='D';const sv=v==='superior'?(upper?'completa':'movilidad'):v;const rr=c.knee===0?rodillaReciente():0;const ses=buildSession(dow,sv,wk,rr?1:c.knee);const mins=Math.round(estSecs(ses.steps)/60);
   const lim=horaTxt(dow===6?(S.finSab||'07:00'):(S.finLV||'06:00'));
   h+=`<div class="card"><span class="tag ${v==='completa'?'ok':v==='reducida'?'warn':'bad'}">Versión ${esc(VNAME[v])}</span><h2 style="margin-top:8px">${esc(ses.title)}</h2><p class="muted">Unos ${mins} min</p>`;
   if(v==='superior')h+=`<p style="margin-top:8px">Con la rodilla en ${c.knee}/10 hoy cuidamos la pierna: ${P.key==='B'||P.key==='D'?'tren superior normal.':'solo movilidad suave. Si la molestia sigue, consulta a fisioterapia.'}</p>`;
   if(v==='reducida')h+='<p style="margin-top:8px">Hoy menos series, misma calidad. Descansar bien también es progresar.</p>';
+  if(rr&&dow!==2&&dow!==4)h+=`<p style="margin-top:8px">Hace poco marcaste la rodilla en ${rr}/10. Por precaución, hoy va con variantes de cadera.</p>`;
   if(c.knee>=1&&c.knee<=3)h+='<p style="margin-top:8px">Rodilla sensible: cambié los ejercicios de rodilla por variantes de cadera.</p>';
   const exs=[...new Set(ses.steps.filter(s=>s.k==='s').map(s=>s.ex))];
   if(exs.length)h+='<div class="list" style="margin-top:10px">'+exs.map(id=>{const e=EX[id];const sg=suggest(id);return `<div><span>${esc(e.n)}</span><span class="muted" style="text-align:right">${sg!=null?esc(loadLabel(e.load,sg)):''}</span></div>`}).join('')+'</div>';
@@ -553,7 +555,7 @@ function viewAjustes(){
  h+=`${respaldoHtml()}<div class="card"><h2>Respaldo manual</h2><p class="muted">Copia tus datos como texto. No incluye las fotos.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con dibujos y sonido. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.7</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.8</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -600,7 +602,7 @@ function fechaLarga(d){const MM=['enero','febrero','marzo','abril','mayo','junio
 let R=null,tick=null;
 function startSession(version,custom,modo){
  const d=new Date(),dow=dayIdx(d),k=dkey(d);const c=S.checks[k]||{knee:0};
- let ses=custom||buildSession(dow,version,weekNum(d),c.knee||0);
+ let ses=custom||buildSession(dow,version,weekNum(d),c.knee||(rodillaReciente()?1:0));
  const limit=new Date(d);{const [hh,mm]=((dow===6?S.finSab:S.finLV)||(dow===6?'07:00':'06:00')).split(':').map(Number);limit.setHours(hh,mm,0,0)}
  // recorte por hora límite (solo si se entrena en la madrugada)
  let note='';const early=d<limit&&(limit-d)<3*3600e3;
@@ -647,7 +649,7 @@ function drawSet(){const s=R.ses.steps[R.i];const e=EX[s.ex];const steps=stepsFo
  <div class="spacer"></div><button class="btn" data-act="setdone">Serie hecha</button>`;fillArt()}
 function drawLog(){const s=R.ses.steps[R.i];
  $('#run').innerHTML=progressHtml()+`<h2>¿Cómo te fue?</h2><div class="box"><small style="opacity:.8">Repeticiones hechas</small><div class="stepper" style="margin-top:6px"><button data-act="rp" data-d="-1">−</button><span>${R.cur.reps}</span><button data-act="rp" data-d="1">+</button></div></div>
- <div class="box"><small style="opacity:.8">¿Cuántas más podías hacer con buena técnica?</small><div class="chips" data-g="rir">${[0,1,2,3,4].map(n=>`<button class="chip ${R.cur.rir===n?'on':''}" data-v="${n}">${n===4?'4 o más':n}</button>`).join('')}</div></div>
+ <div class="box"><small style="opacity:.8">¿Cómo se sintió el peso?</small><div class="chips" data-g="rir">${[[4,'Muy fácil · podía 4 o más'],[3,'Fácil · podía 3 más'],[2,'Bien · podía 2 más'],[1,'Difícil · podía 1 más'],[0,'Al límite · ni una más']].map(([n,l])=>`<button class="chip ${R.cur.rir===n?'on':''}" data-v="${n}">${l}</button>`).join('')}</div></div>
  <div class="spacer"></div><button class="btn" data-act="logok">Guardar y descansar</button>`}
 function startRest(){const s=R.ses.steps[R.i];let left=s.rest;const nx=R.ses.steps[R.i+1];
  if(!nx||left<=0)return nextAfter();
@@ -747,7 +749,7 @@ function textoError(e){return e==='clave'?'La clave ya no es válida. Pide el me
 async function respaldar(){
  if(!Y.url||Y.espera)return false;if(yOcupado){yVuelta=true;return false}if(!navigator.onLine){pintarRespaldo();return false}
  yOcupado=true;clearTimeout(yTimer);const rev=yRev;pintarRespaldo();let bien=false;
- try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.7',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
+ try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.8',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
   if(r.ok){bien=true;Y.ult=Date.now();Y.err=null;const d=new Date();d.setDate(d.getDate()-7);Y.desde=dkey(d);if(rev===yRev)Y.pend=false}else Y.err=textoError(r.error)}
  catch(e){Y.err=textoError('red')}
  yOcupado=false;guardarY();pintarRespaldo();if(yVuelta||(bien&&Y.pend)){yVuelta=false;programar(1500)}return bien}
