@@ -315,7 +315,7 @@ const KEY='vivi_v1';
 const def = {start:'2026-12-14',voice:true,name:'Vivi',ex:{},sessions:[],checks:{},hyd:{},measures:[],morning:{}};
 let S;
 try{S=Object.assign({},def,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},def)}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}marcarCambio()};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 /* ================= UTILIDADES ================= */
@@ -421,6 +421,7 @@ function viewHoy(){
   h+=`<div style="height:12px"></div><button class="btn" data-act="start" data-v="${sv}">Empezar</button>
   <div class="chips" style="margin-top:12px">${['completa','reducida','movilidad'].filter(x=>x!==sv).map(x=>`<button class="chip" data-act="start" data-v="${x}">Prefiero ${VNAME[x].toLowerCase()}</button>`).join('')}<button class="chip" data-act="recheck">Repetir chequeo</button></div></div>`}
  {const m=new Date(d);m.setDate(d.getDate()+1);h+=`<button class="btn line" data-act="tomorrow" data-k="${dkey(m)}" style="margin-bottom:14px">Ver la sesión de mañana · ${DIAS[m.getDay()]}</button>`}
+ h+=avisoRespaldo();
  // hidratación
  const b=S.hyd[k]||0;
  h+=`<div class="card"><h2>Hidratación</h2><p class="muted">Litros de agua de hoy (tu botella es de 1 L). Toca + cada media botella.</p>
@@ -502,7 +503,7 @@ function viewProgreso(){
  h+=`<div class="card"><div class="row"><div><div class="big">${wkDone}</div><div class="muted">sesiones en 7 días</div></div><div><div class="big">${S.sessions.length}</div><div class="muted">sesiones en total</div></div></div></div>`;
  // medidas (solo en el teléfono)
  const ms=S.measures;const m0=ms[0],ml=ms[ms.length-1];
- h+=`<div class="card"><h2>Medidas</h2><p class="muted">Tómalas una vez al mes, en ayunas. Se guardan solo en este teléfono.</p>`;
+ h+=`<div class="card"><h2>Medidas</h2><p class="muted">Tómalas una vez al mes, en ayunas. ${Y.url?'Se guardan en este teléfono y en la hoja privada.':'Se guardan solo en este teléfono.'}</p>`;
  if(ml)h+=`<div class="list" style="margin-top:8px">`+['peso','cintura','cadera','busto'].map(f=>{const u=f==='peso'?'kg':'cm';const dl=Math.round((ml[f]-m0[f])*10)/10;return `<div><span>${f[0].toUpperCase()+f.slice(1)}</span><span><b>${fmtKg(ml[f])} ${u}</b> <span class="muted">${ms.length>1?(dl>0?'+':'')+fmtKg(dl):'base'}</span></span></div>`}).join('')+`<div><span>Cintura / cadera</span><b>${fmtKg((ml.cintura/ml.cadera).toFixed(2))}</b></div></div>`;
  h+=`<details style="margin-top:10px" ${ml?'':'open'}><summary class="muted">Registrar medidas</summary>${['peso','busto','cintura','cadera'].map(f=>`<div class="field"><label>${f[0].toUpperCase()+f.slice(1)} (${f==='peso'?'kg':'cm'})</label><input inputmode="decimal" id="m_${f}" placeholder="${ml?fmtKg(ml[f]):''}"></div>`).join('')}<button class="btn plum" data-act="addm">Guardar medidas</button></details></div>`;
  // fotos
@@ -528,10 +529,10 @@ function viewAjustes(){
  h+=`<div class="card"><h2>Hora de terminar</h2><p class="muted">Si empiezas tarde, la app recorta el cierre para que termines a esta hora.</p><div class="row"><div class="field"><label>Lunes a viernes</label><input type="time" id="finlv" value="${S.finLV||'06:00'}"></div><div class="field"><label>Sábado</label><input type="time" id="finsab" value="${S.finSab||'07:00'}"></div></div></div>
  <div class="card"><h2>Mi plan</h2>${S.planActivo?`<p class="muted">Activo desde el ${fechaLarga(parseD(S.start))}.</p><div style="height:10px"></div><button class="btn line" data-act="planpause">Poner el plan en pausa</button>`:`<p class="muted">En pausa. No cuenta días ni marca sesiones.</p><div style="height:10px"></div><button class="btn" data-act="planstart">Empezar el ${fechaLarga(proxLunes())}</button>`}</div>
  <div class="card"><h2>Inicio del plan</h2><div class="field"><label>Lunes de la semana 1</label><input type="date" id="pstart" value="${esc(S.start)}"></div><button class="btn line" data-act="setstart">Guardar fecha</button></div>`;
- h+=`<div class="card"><h2>Respaldo</h2><p class="muted">Mientras llega la sincronización automática con la hoja de Google, copia tu respaldo de vez en cuando.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
+ h+=`${respaldoHtml()}<div class="card"><h2>Respaldo manual</h2><p class="muted">Copia tus datos como texto. No incluye las fotos.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con voz y dibujos. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.5</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.6</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -592,7 +593,7 @@ function startSession(version,custom){
 function endSession(save_){if(!save_&&R&&!R.custom&&R.i>3){S.aborted=S.aborted||{};S.aborted[dkey()]=true;save()}clearInterval(tick);tick=null;keepAwake(false);speechSynthesis&&speechSynthesis.cancel&&speechSynthesis.cancel();
  if(save_&&R&&!R.custom){const mins=Math.round((Date.now()-R.t0)/60000);
   Object.entries(R.log).forEach(([id,sets])=>{const e=EX[id];const goal=parseInt(String(sets[0].target))||0;const allDone=sets.every(s=>!goal||s.reps>=goal);const minRir=Math.min(...sets.map(s=>s.rir));(S.ex[id]=S.ex[id]||[]).push({date:dkey(),load:sets[sets.length-1].load,allDone,minRir})});
-  S.sessions.push({date:dkey(),title:R.ses.title,version:R.version,mins});save()}
+  S.sessions.push({date:dkey(),title:R.ses.title,version:R.version,mins,ini:hhmm(R.t0),fin:hhmm(Date.now()),rpe:R.rpe||null,sets:R.log});save()}
  if(save_&&R&&R.custom==='breath'){(S.morning[dkey()]=S.morning[dkey()]||{}).resp=true;save()}
  if(save_&&R&&R.custom==='stretch'){(S.morning[dkey()]=S.morning[dkey()]||{}).est=true;save()}
  R=null;$('#run').classList.add('hidden');document.body.style.overflow='';if(pendReload){location.reload();return}render()}
@@ -666,8 +667,9 @@ document.addEventListener('click',async ev=>{
  if(a==='testvoice'){const o=S.voice;S.voice=true;pickVoice();say(`Hola ${S.name}, así te voy a acompañar en cada sesión.`);S.voice=o;alertBox(VOZ?'Voz: '+VOZ.name+'. Si no oyes nada, revisa el interruptor de silencio y el volumen.':'No encontré voz en español en este teléfono.');return}
  if(a==='setstart'){const v=$('#pstart').value;if(v){S.start=v;save();alertBox('Fecha guardada.')}return}
  if(a==='copybk'){try{await navigator.clipboard.writeText(JSON.stringify(S));alertBox('Respaldo copiado. Pégalo en una nota o en un chat contigo misma.')}catch(e){alertBox('No se pudo copiar automáticamente.')}return}
- if(a==='restore'){try{const o=JSON.parse($('#bk').value);if(!o||typeof o!=='object'||!o.sessions)throw 0;S=Object.assign({},def,o);save();alertBox('Respaldo restaurado.');render()}catch(e){alertBox('Ese texto no es un respaldo válido.')}return}
+ if(a==='restore'){try{const o=JSON.parse($('#bk').value);if(!o||typeof o!=='object'||!o.sessions)throw 0;S=Object.assign({},def,o);Y.desde=null;save();alertBox('Respaldo restaurado.');render()}catch(e){alertBox('Ese texto no es un respaldo válido.')}return}
  if(a==='addm'){const ml=S.measures[S.measures.length-1];const nm={date:k};let ok=true;['peso','busto','cintura','cadera'].forEach(f=>{const v=parseFloat(($('#m_'+f).value||'').replace(',','.'));if(isNaN(v)){if(ml)nm[f]=ml[f];else ok=false}else nm[f]=v});if(!ok){alertBox(ml?'Escribe al menos una medida.':'La primera vez escribe las cuatro medidas.');return}S.measures.push(nm);save();return render()}
+ if(a&&a.startsWith('sy_'))return accionRespaldo(a,t);
  // durante la sesión
  if(!R)return;
  if(a==='artdel'){await delPhoto('ex_'+t.dataset.key);const s=R.ses.steps[R.i];return s.k==='s'?drawSet():showStep()}
@@ -688,6 +690,64 @@ document.addEventListener('input',ev=>{if(ev.target.id==='vrate'){S.voiceRate=ev
 document.addEventListener('change',ev=>{if(ev.target.id==='finlv'&&ev.target.value){S.finLV=ev.target.value;save()}if(ev.target.id==='finsab'&&ev.target.value){S.finSab=ev.target.value;save()}if(ev.target.id==='cpos'||ev.target.id==='vrate')save();if(ev.target.id==='vsel'){S.voiceName=ev.target.value;VOZ=null;pickVoice();save();say('Hola, así sueno.')}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R)keepAwake(true)});
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{pickVoice();if(tab==='ajustes'&&!R&&!$('#vsel'))render()};
+
+/* ================= RESPALDO EN LA HOJA PRIVADA =================
+   La dirección y la clave las pega ella en Ajustes. Nunca van en este código (es público). */
+const YKEY='vivi_sync';
+let Y={};try{Y=JSON.parse(localStorage.getItem(YKEY)||'{}')||{}}catch(e){}
+const guardarY=()=>{try{localStorage.setItem(YKEY,JSON.stringify(Y))}catch(e){}};
+let yRev=0,yTimer=null,yOcupado=false,yVuelta=false;
+function hhmm(ms){const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())}
+function marcarCambio(){yRev++;if(!Y.url)return;Y.pend=true;guardarY();programar(1500)}
+function programar(ms){clearTimeout(yTimer);yTimer=setTimeout(()=>respaldar(),ms)}
+const unidad=l=>l==='placa'?'placa':l==='banda'?'banda':l==='corp'?'peso corporal':'kg';
+function filaSerie(id,date,ex,n,x,nota){const e=EX[ex]||{n:ex,load:'corp'};return {'ID app':id,Fecha:date,Ejercicio:e.n,Serie:n,Carga:x.load==null?'':x.load,'Unidad (kg/placa/banda)':unidad(e.load),Repeticiones:x.reps==null?'':x.reps,'Repeticiones en reserva':x.rir==null?'':x.rir,Notas:nota||(x.load==null?'':loadLabel(e.load,x.load))}}
+function tablasRespaldo(desde){
+ const ok=f=>!desde||f>=desde,T={SESIONES:[],SERIES:[],CHEQUEO:[],MEDIDAS:[],HIDRATACION:[]},cuenta={},conSeries={};
+ S.sessions.forEach(s=>{const i=cuenta[s.date]=(cuenta[s.date]==null?0:cuenta[s.date]+1);const id=`s:${s.date}:${i}`;if(s.sets)conSeries[s.date]=1;if(!ok(s.date))return;
+  T.SESIONES.push({'ID app':id,Fecha:s.date,'Día':DIAS[parseD(s.date).getDay()],'Sesión':s.title,'Versión (completa/reducida/movilidad)':VNAME[s.version]||s.version||'',Inicio:s.ini||'',Fin:s.fin||'','Duración (min)':s.mins,'Completada (sí/no)':'sí','Esfuerzo percibido (1-10)':s.rpe||''});
+  Object.entries(s.sets||{}).forEach(([ex,l])=>l.forEach((x,n)=>T.SERIES.push(filaSerie(`${id}:${ex}:${n+1}`,s.date,ex,n+1,x))))});
+ Object.keys(S.aborted||{}).forEach(f=>{if(cuenta[f]==null&&ok(f))T.SESIONES.push({'ID app':`s:${f}:0`,Fecha:f,'Día':DIAS[parseD(f).getDay()],'Sesión':(PLAN[parseD(f).getDay()]||{t:'Movilidad'}).t,'Completada (sí/no)':'no'})});
+ // sesiones de antes de la 2.6: solo existe el resumen por ejercicio
+ Object.entries(S.ex).forEach(([ex,l])=>l.forEach(x=>{if(ok(x.date)&&!conSeries[x.date])T.SERIES.push(filaSerie(`r:${x.date}:${ex}`,x.date,ex,'',{load:x.load,rir:x.minRir},'Resumen del ejercicio (la versión anterior no guardaba cada serie)'))}));
+ Object.entries(S.checks).forEach(([f,c])=>{if(ok(f))T.CHEQUEO.push({'ID app':'d:'+f,Fecha:f,'Cómo se siente (1-5)':c.feel,'Rodilla (0-10)':c.knee,'Horas de sueño':c.sleep,'Versión recomendada':VNAME[versionFrom(c)]})});
+ const med={};S.measures.forEach(m=>med[m.date]=m);
+ Object.values(med).forEach(m=>{if(ok(m.date))T.MEDIDAS.push({'ID app':'d:'+m.date,Fecha:m.date,'Peso (kg)':m.peso,'Busto (cm)':m.busto,'Cintura (cm)':m.cintura,'Cadera (cm)':m.cadera,'Cintura/cadera':m.cadera?Math.round(m.cintura/m.cadera*100)/100:null,Fuente:'App'})});
+ Object.entries(S.hyd).forEach(([f,l])=>{if(ok(f))T.HIDRATACION.push({'ID app':'d:'+f,Fecha:f,'Botellas (1 L)':l})});
+ return T}
+async function llamar(datos){const c=new AbortController(),tm=setTimeout(()=>c.abort(),40000);
+ try{const r=await fetch(Y.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({clave:Y.clave},datos)),signal:c.signal,credentials:'omit'});if(!r.ok)throw new Error('red');return await r.json()}finally{clearTimeout(tm)}}
+function textoError(e){return e==='clave'?'La clave ya no es válida. Pide el mensaje de conexión nuevo.':e==='ocupado'||e==='red'?'No hubo conexión con la hoja. Reintento solo.':'La hoja respondió con un error: '+e}
+async function respaldar(){
+ if(!Y.url||Y.espera)return false;if(yOcupado){yVuelta=true;return false}if(!navigator.onLine){pintarRespaldo();return false}
+ yOcupado=true;clearTimeout(yTimer);const rev=yRev;pintarRespaldo();let bien=false;
+ try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.6',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
+  if(r.ok){bien=true;Y.ult=Date.now();Y.err=null;const d=new Date();d.setDate(d.getDate()-7);Y.desde=dkey(d);if(rev===yRev)Y.pend=false}else Y.err=textoError(r.error)}
+ catch(e){Y.err=textoError('red')}
+ yOcupado=false;guardarY();pintarRespaldo();if(yVuelta||(bien&&Y.pend)){yVuelta=false;programar(1500)}return bien}
+function cuando(ms){const d=new Date(ms);return dkey(d)===dkey()?`hoy a las ${horaTxt(hhmm(ms))}`:`el ${fechaLarga(d)}`}
+function estadoRespaldo(){if(yOcupado)return 'Guardando…';if(Y.err)return Y.err;if(Y.pend||!Y.ult)return navigator.onLine?'Hay cambios por guardar.':'Sin internet. Se guarda solo al volver la conexión.';return 'Todo guardado '+cuando(Y.ult)}
+function pintarRespaldo(){const el=document.getElementById('syst');if(el)el.textContent=estadoRespaldo()}
+function respaldoHtml(){let h='<div class="card"><h2>Respaldo automático</h2>';
+ if(!Y.url)return h+`<p class="muted">Guarda tus entrenos, chequeos, medidas y agua en una hoja privada de Google de la familia, por si le pasa algo al teléfono. Las fotos no se envían. Tú decides si lo activas.</p><div class="field"><label>Pega aquí el mensaje de conexión completo</label><textarea id="sycod" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div><button class="btn plum" data-act="sy_on">Activar respaldo</button></div>`;
+ if(Y.espera)return h+`<p>En la hoja hay una copia con ${Y.espera.sesiones} sesiones (${esc(Y.espera.fecha)}) y este teléfono tiene ${S.sessions.length}. ¿Quieres recuperarla?</p><div style="height:10px"></div><button class="btn plum" data-act="sy_rec">Recuperar esa copia</button><div style="height:8px"></div><button class="btn line" data-act="sy_no">No, seguir con lo de este teléfono</button></div>`;
+ return h+`<p id="syst">${esc(estadoRespaldo())}</p><p class="muted">Se guarda solo cuando hay internet. Las fotos se quedan en este teléfono.</p><div style="height:10px"></div><button class="btn plum" data-act="sy_ya">Respaldar ahora</button><div style="height:8px"></div><button class="btn line" data-act="sy_off">Desactivar respaldo</button></div>`}
+function avisoRespaldo(){return Y.url&&!Y.espera&&Y.pend&&Date.now()-(Y.ult||Y.alta||0)>3*864e5?'<div class="banner">Llevas más de 3 días sin respaldo. Conéctate a internet y revisa Ajustes → Respaldo automático.</div>':''}
+async function accionRespaldo(a,t){
+ if(a==='sy_on'){const x=$('#sycod').value,u=x.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/),c=x.match(/VIVI-[A-Za-z0-9]{40}/);
+  if(!u||!c){alertBox('Falta la dirección o la clave. Pega el mensaje completo.');return}
+  t.disabled=true;t.textContent='Conectando…';Y={url:u[0],clave:c[0],tel:Y.tel||'t'+Math.random().toString(36).slice(2,10),alta:Date.now(),pend:true};
+  let r;try{r=await llamar({accion:'estado'})}catch(e){r={ok:false,error:'red'}}
+  if(!r.ok){Y={tel:Y.tel};t.disabled=false;t.textContent='Activar respaldo';alertBox(r.error==='red'?'No pude conectar con la hoja. Revisa el internet e intenta de nuevo.':textoError(r.error));return}
+  if(r.copia&&r.copia.sesiones>S.sessions.length)Y.espera=r.copia;guardarY();render();if(!Y.espera){if(await respaldar())alertBox('Respaldo activado y guardado.')}return}
+ if(a==='sy_ya'){alertBox(await respaldar()?'Guardado en la hoja.':estadoRespaldo());return}
+ if(a==='sy_no'){delete Y.espera;guardarY();render();await respaldar();return}
+ if(a==='sy_rec'){t.disabled=true;t.textContent='Recuperando…';try{const r=await llamar({accion:'leer'});if(!r.ok)throw 0;const o=JSON.parse(r.estado);if(!o||!Array.isArray(o.sessions))throw 0;S=Object.assign({},def,o);delete Y.espera;save();alertBox('Listo: recuperé '+o.sessions.length+' sesiones.');render()}catch(e){t.disabled=false;t.textContent='Recuperar esa copia';alertBox('No pude recuperarla. Intenta de nuevo.')}return}
+ if(a==='sy_off'){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='¿Segura? Toca otra vez';return}clearTimeout(yTimer);Y={tel:Y.tel};guardarY();render();return}
+}
+window.addEventListener('online',()=>{if(Y.pend)programar(500)});
+document.addEventListener('visibilitychange',()=>{if(Y.pend)programar(document.visibilityState==='visible'?1000:0)});
+if(Y.pend)programar(2000);
 
 render();
 let pendReload=false;
