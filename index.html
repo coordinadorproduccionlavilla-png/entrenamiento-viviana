@@ -376,7 +376,7 @@ function versionFrom(c){if(!c)return null;if(c.knee>3)return 'superior';if(c.fee
 const VNAME={completa:'Completa',reducida:'Reducida',movilidad:'Movilidad 20 min',superior:'Cuidado de rodilla'};
 
 /* ================= CONSTRUCCIÓN DE SESIÓN ================= */
-function rodillaReciente(){for(let i=1;i<=3;i++){const d=new Date();d.setDate(d.getDate()-i);const c=S.checks[dkey(d)];if(c&&c.knee>3)return c.knee}return 0}
+function rodillaReciente(){for(let i=1;i<=7;i++){const d=new Date();d.setDate(d.getDate()-i);const c=S.checks[dkey(d)];if(c&&c.knee>3)return c.knee}return 0}
 function buildSession(dow,version,wk,knee){
  const P=PLAN[dow];const steps=[];
  if(version==='movilidad'||!P){MOVILIDAD.forEach(([l,s])=>steps.push({k:'t',l,s,blk:'Movilidad'}));return {title:'Movilidad',steps,limMin:20}}
@@ -392,7 +392,7 @@ function buildSession(dow,version,wk,knee){
  const swap=id=>{const e=EX[id];return (kneeMode&&e.rod&&e.alt)?e.alt:id};
  P.warm.forEach(([l,s])=>steps.push({k:'t',l,s,blk:'Calentamiento'}));
  const ns=n=>Math.max(2,n-((deload||red)?1:0));
- P.main.forEach(m=>{const id=swap(m.ex);const n=ns(m.sets);for(let i=1;i<=n;i++)steps.push({k:'s',ex:id,set:i,of:n,reps:m.reps,rest:i<n?m.rest:Math.min(m.rest,60),blk:'Principal'})});
+ P.main.forEach(m=>{const id=swap(m.ex);const n=ns(m.sets);const reps=EX[id].uni?m.reps:m.reps.replace(' por pierna','');for(let i=1;i<=n;i++)steps.push({k:'s',ex:id,set:i,of:n,reps,rest:i<n?m.rest:Math.min(m.rest,60),blk:'Principal'})});
  const it=P.sec.items.map(x=>Object.assign({},x,{ex:swap(x.ex)}));const n2=Math.max(2,it[0].sets-(deload?1:0));
  for(let i=1;i<=n2;i++){it.forEach((x,j)=>steps.push({k:'s',ex:x.ex,set:i,of:n2,reps:x.reps,rest:j===it.length-1?P.sec.rest:10,blk:'Superserie',sec:true}))}
  if(P.abs)for(let i=1;i<=(deload?1:2);i++)P.abs.forEach(([l,s])=>steps.push({k:'t',l,s,blk:'Abdomen'}));
@@ -570,7 +570,7 @@ function viewAjustes(){
  h+=`${respaldoHtml()}<div class="card"><h2>Respaldo manual</h2><p class="muted">Copia tus datos como texto. No incluye las fotos.</p><div style="height:10px"></div><button class="btn line" data-act="copybk">Copiar respaldo</button><div class="field"><label>Restaurar respaldo</label><textarea id="bk" rows="3" placeholder="Pega aquí un respaldo"></textarea></div><button class="btn line" data-act="restore">Restaurar</button></div>`;
  h+=`<div class="card"><h2>Instalar en el iPhone</h2><p class="muted">En Safari: botón Compartir → “Agregar a pantalla de inicio”. Abre la app una vez con internet; después funciona sin conexión.</p></div>`;
  h+=`<div class="card"><h2>Probar una sesión</h2><p class="muted">Modo práctica: recorre la sesión de cualquier día con dibujos y sonido. No se guarda nada ni cambia las cargas.</p><div class="chips">${[1,2,3,4,5,6].map(d=>`<button class="chip" data-act="preview" data-v="${d}">${['','Lun','Mar','Mié','Jue','Vie','Sáb'][d]}</button>`).join('')}</div></div>
- <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.9</p></div>`;$('#app').innerHTML=h;
+ <div class="card"><h2>Actualizar la app</h2><p class="muted">La app se actualiza sola al abrirla con internet. Si ves una versión vieja, toca aquí.</p><div style="height:10px"></div><button class="btn line" data-act="upd">Buscar actualización</button></div><p class="muted" style="text-align:center">Entreno de Vivi · versión 2.10</p></div>`;$('#app').innerHTML=h;
 }
 
 /* ================= FOTOS (IndexedDB) ================= */
@@ -756,7 +756,7 @@ function textoError(e){return e==='clave'?'La clave ya no es válida. Pide el me
 async function respaldar(){
  if(!Y.url||Y.espera)return false;if(yOcupado){yVuelta=true;return false}if(!navigator.onLine){pintarRespaldo();return false}
  yOcupado=true;clearTimeout(yTimer);const rev=yRev;pintarRespaldo();let bien=false;
- try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.9',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
+ try{const r=await llamar({accion:'guardar',telefono:Y.tel,fecha:dkey(),enviado:new Date().toISOString(),version:'2.10',sesiones:S.sessions.length,estado:JSON.stringify(S),tablas:tablasRespaldo(Y.desde)});
   if(r.ok){bien=true;Y.ult=Date.now();Y.err=null;const d=new Date();d.setDate(d.getDate()-7);Y.desde=dkey(d);if(rev===yRev)Y.pend=false}else Y.err=textoError(r.error)}
  catch(e){Y.err=textoError('red')}
  yOcupado=false;guardarY();pintarRespaldo();if(yVuelta||(bien&&Y.pend)){yVuelta=false;programar(1500)}return bien}
